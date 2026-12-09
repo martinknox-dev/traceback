@@ -1,0 +1,71 @@
+# TraceBack — AI-Powered Campus Lost & Found Detective
+
+TraceBack is a production-grade Campus & Event Lost & Found platform that connects lost-item reports with found-item submissions using multimodal Gemini intelligence, spatiotemporal matching, anti-fraud ownership verification, real-time alerts, and QR-verified recovery handoff.
+
+---
+
+## Problem Statement Alignment
+Traditional campus lost-and-found boards rely on manual text logs and publicly post item photos that make false ownership claims trivial. TraceBack solves both bottlenecks:
+1. **Zero-Friction Multimodal Intake:** Extracts structured attributes in a single Gemini call while isolating private distinguishing details (`hiddenAttributes`) strictly on the server.
+2. **Spatiotemporal Detective Matching:** Combines visual/semantic similarity (`50%`), Haversine campus-zone proximity (`25%`), and chronological plausibility (`25%`).
+3. **Anti-Fraud Ownership Gate:** Generates 2–3 non-leading challenge questions from protected server clues and scores claimant answers before issuing a one-time Recovery Handoff Pass + SVG QR code.
+
+---
+
+## Multi-Agent Architecture
+
+```mermaid
+flowchart LR
+  User["Reporter / Claimant UI"] --> API["Thin Next.js Route Handlers"]
+  API --> Orch["Orchestrator (src/server/agents/orchestrator.ts)"]
+  Orch --> A1["1. IntakeVisionAgent (@google/genai)"]
+  A1 -->|Public DTO + Server Hidden Clues| Repo["ItemRepository (Firestore / Memory)"]
+  Orch --> A2["2. MatchingDetectiveAgent"]
+  A2 -->|Visual 50% + Haversine 25% + Time 25%| Repo
+  Orch --> A3["3. VerificationAgent"]
+  A3 -->|Non-leading Q&A + <user_input> Guard| Repo
+  Orch --> A4["4. RecoveryCoordinatorAgent"]
+  A4 -->|Notifications + QR Handoff Pass| Repo
+```
+
+---
+
+## Google Services Integration
+- **Google Gemini (`@google/genai`):** Multimodal image + text attribute extraction, match rationale generation, and calibrated ownership evaluation (`GEMINI_MODEL=gemini-2.5-flash`). Automatically degrades to a deterministic fallback engine when `GEMINI_API_KEY` is absent so local tests and demos never fail.
+- **Google Cloud Firestore (`@google-cloud/firestore`):** Clean `DataRepository` abstraction (`FirestoreRepository` when `FIRESTORE_PROJECT_ID` is configured, pre-seeded `MemoryRepository` fallback otherwise).
+- **Google Cloud Run & Cloud Logging:** Stateless `output: 'standalone'` container listening on `0.0.0.0:${PORT:-8080}`, `/api/health` readiness endpoint, and structured JSON logs (`severity`, `message`, `component`, `timestamp`).
+
+---
+
+## Local Setup & Testing
+
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
+
+Run verification gates (all tests run 100% offline with zero external network calls):
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run build
+```
+
+---
+
+## Deploying to Google Cloud Run
+
+Using PowerShell (`deploy-cloudrun.ps1`):
+
+```powershell
+./deploy-cloudrun.ps1 -ProjectId "your-gcp-project-id" -Region "us-central1" -GeminiApiKey "your-gemini-key"
+```
+
+Or via Cloud Build (`cloudbuild.yaml`):
+
+```bash
+gcloud builds submit --config cloudbuild.yaml
+```
