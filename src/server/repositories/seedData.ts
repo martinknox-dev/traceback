@@ -8,72 +8,72 @@ function svgToDataUri(svg: string): string {
 
 export function buildCategoryPlaceholderSvg(
   category: ItemCategory,
-  accent = '#6366f1',
+  accent = '#A1A1AA',
 ): string {
   const glyphs: Record<ItemCategory, string> = {
     ELECTRONICS:
-      '<rect x="44" y="34" width="72" height="52" rx="14" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><path d="M56 54h48" stroke="#475569" stroke-width="2"/><circle cx="80" cy="68" r="4" fill="' +
+      '<rect x="44" y="34" width="72" height="52" rx="14" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M56 54h48" stroke="#71717A" stroke-width="1.5"/><circle cx="80" cy="68" r="3" fill="' +
       accent +
       '"/>',
     ID_CARDS:
-      '<rect x="42" y="42" width="76" height="48" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><circle cx="62" cy="66" r="10" fill="' +
+      '<rect x="42" y="42" width="76" height="48" rx="5" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><circle cx="62" cy="66" r="9" fill="none" stroke="' +
       accent +
-      '" opacity="0.85"/><path d="M78 58h30M78 68h22" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>',
+      '" stroke-width="1.5"/><path d="M78 59h28M78 68h20" stroke="#A1A1AA" stroke-width="1.5" stroke-linecap="round"/>',
     ACCESSORIES:
-      '<circle cx="80" cy="62" r="22" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><rect x="70" y="28" width="20" height="12" rx="3" fill="#334155"/><rect x="70" y="84" width="20" height="12" rx="3" fill="#334155"/><path d="M80 50v12l8 5" stroke="' +
+      '<circle cx="80" cy="62" r="20" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="71" y="30" width="18" height="10" rx="2" fill="none" stroke="#71717A" stroke-width="1.5"/><rect x="71" y="84" width="18" height="10" rx="2" fill="none" stroke="#71717A" stroke-width="1.5"/><path d="M80 51v11l7 4" stroke="' +
       accent +
-      '" stroke-width="2.5" stroke-linecap="round"/>',
+      '" stroke-width="1.5" stroke-linecap="round"/>',
     BAGS:
-      '<rect x="48" y="36" width="64" height="58" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><path d="M64 36v-6a16 16 0 0 1 32 0v6" fill="none" stroke="' +
+      '<rect x="48" y="36" width="64" height="58" rx="8" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M64 36v-6a16 16 0 0 1 32 0v6" fill="none" stroke="' +
       accent +
-      '" stroke-width="2.5"/><path d="M48 62h64" stroke="#475569" stroke-width="2"/>',
+      '" stroke-width="1.5"/><path d="M48 62h64" stroke="#71717A" stroke-width="1.5"/>',
     BOTTLES:
-      '<rect x="64" y="34" width="32" height="62" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><rect x="68" y="24" width="24" height="10" rx="3" fill="' +
+      '<rect x="64" y="34" width="32" height="62" rx="7" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="68" y="24" width="24" height="10" rx="2.5" fill="none" stroke="' +
       accent +
-      '"/><path d="M64 56h32" stroke="#475569" stroke-width="2"/>',
+      '" stroke-width="1.5"/><path d="M64 56h32" stroke="#71717A" stroke-width="1.5"/>',
     STATIONERY:
-      '<rect x="40" y="48" width="80" height="28" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><path d="M48 62h64" stroke="' +
+      '<rect x="40" y="48" width="80" height="28" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M48 62h64" stroke="' +
       accent +
-      '" stroke-width="2.5" stroke-dasharray="6 4"/>',
+      '" stroke-width="1.5" stroke-dasharray="4 3"/>',
     KEYS:
-      '<circle cx="62" cy="60" r="14" fill="none" stroke="' +
+      '<circle cx="62" cy="60" r="13" fill="none" stroke="' +
       accent +
-      '" stroke-width="3"/><path d="M76 60h40M102 60v10M112 60v7" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>',
+      '" stroke-width="1.5"/><path d="M75 60h40M102 60v9M111 60v6" stroke="#E4E4E7" stroke-width="1.5" stroke-linecap="round"/>',
     OTHER:
-      '<rect x="48" y="36" width="64" height="52" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/><circle cx="80" cy="62" r="10" fill="' +
+      '<rect x="48" y="36" width="64" height="52" rx="8" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><circle cx="80" cy="62" r="9" fill="none" stroke="' +
       accent +
-      '" opacity="0.8"/>',
+      '" stroke-width="1.5"/>',
   };
 
   return svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/>${glyphs[category]}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/>${glyphs[category]}</svg>`,
   );
 }
 
 const ITEM_SVGS = {
   earbuds: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="44" y="32" width="72" height="56" rx="18" fill="#1e293b" stroke="#475569" stroke-width="2.5"/><path d="M44 54h72" stroke="#334155" stroke-width="2"/><circle cx="80" cy="66" r="3.5" fill="#10b981"/><rect x="64" y="40" width="32" height="4" rx="2" fill="#334155"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="46" y="32" width="68" height="56" rx="16" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M46 54h68" stroke="#71717A" stroke-width="1.5"/><circle cx="80" cy="66" r="3" fill="#34D399"/><rect x="64" y="41" width="32" height="3" rx="1.5" fill="#52525B"/></svg>`,
   ),
   idLanyard: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><path d="M62 12L80 42L98 12" fill="none" stroke="#1e40af" stroke-width="6" stroke-linecap="round"/><rect x="46" y="44" width="68" height="46" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="2"/><circle cx="63" cy="67" r="9" fill="#38bdf8" opacity="0.85"/><path d="M78 60h26M78 69h20M78 78h14" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><path d="M64 16L80 42L96 16" fill="none" stroke="#71717A" stroke-width="1.5" stroke-linecap="round"/><rect x="46" y="44" width="68" height="46" rx="5" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><circle cx="63" cy="67" r="8" fill="none" stroke="#60A5FA" stroke-width="1.5"/><path d="M78 60h25M78 68h19M78 76h13" stroke="#A1A1AA" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   ),
   charger: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="48" y="34" width="44" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/><path d="M92 56c18 0 14 26 30 26" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/><rect x="97" y="51" width="8" height="10" rx="1.5" fill="#6366f1"/><path d="M36 48h12M36 64h12" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="48" y="36" width="42" height="42" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M90 57c16 0 14 23 28 23" fill="none" stroke="#A1A1AA" stroke-width="1.5" stroke-linecap="round"/><rect x="94" y="52" width="8" height="10" rx="1.5" fill="none" stroke="#60A5FA" stroke-width="1.5"/><path d="M36 49h12M36 65h12" stroke="#A1A1AA" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   ),
   bottle: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="63" y="32" width="34" height="64" rx="9" fill="#0369a1" stroke="#38bdf8" stroke-width="2"/><rect x="68" y="21" width="24" height="11" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/><path d="M63 54h34" stroke="#0284c7" stroke-width="2"/><path d="M91 74l5 3-4 4" fill="none" stroke="#bae6fd" stroke-width="1.8"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="64" y="34" width="32" height="62" rx="7" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="68" y="23" width="24" height="11" rx="2.5" fill="none" stroke="#A1A1AA" stroke-width="1.5"/><path d="M64 55h32" stroke="#52525B" stroke-width="1.5"/><path d="M91 74l4 2.5-3 3.5" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   ),
   wallet: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="40" y="36" width="80" height="50" rx="8" fill="#78350f" stroke="#d97706" stroke-width="2"/><rect x="92" y="53" width="28" height="16" rx="4" fill="#92400e" stroke="#f59e0b" stroke-width="1.5"/><circle cx="101" cy="61" r="2.5" fill="#fde68a"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="40" y="36" width="80" height="50" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="92" y="53" width="28" height="16" rx="3" fill="#111113" stroke="#A1A1AA" stroke-width="1.5"/><circle cx="101" cy="61" r="2.2" fill="#F59E0B"/></svg>`,
   ),
   calculator: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="54" y="20" width="52" height="80" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="2"/><rect x="62" y="29" width="36" height="18" rx="3" fill="#064e3b" stroke="#10b981" stroke-width="1.2"/><circle cx="67" cy="60" r="3" fill="#94a3b8"/><circle cx="80" cy="60" r="3" fill="#94a3b8"/><circle cx="93" cy="60" r="3" fill="#94a3b8"/><circle cx="67" cy="73" r="3" fill="#94a3b8"/><circle cx="80" cy="73" r="3" fill="#94a3b8"/><circle cx="93" cy="73" r="3" fill="#6366f1"/><circle cx="67" cy="86" r="3" fill="#94a3b8"/><circle cx="80" cy="86" r="3" fill="#94a3b8"/><circle cx="93" cy="86" r="3" fill="#6366f1"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="54" y="20" width="52" height="80" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="62" y="29" width="36" height="17" rx="2" fill="none" stroke="#34D399" stroke-width="1.5"/><circle cx="67" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="67" cy="72" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="72" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="72" r="2.5" fill="#F4F4F5"/><circle cx="67" cy="85" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="85" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="85" r="2.5" fill="#F4F4F5"/></svg>`,
   ),
   pouch: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="34" y="44" width="92" height="34" rx="10" fill="#334155" stroke="#94a3b8" stroke-width="2"/><path d="M40 53h80" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="5 3"/><circle cx="114" cy="53" r="3.5" fill="#fbbf24"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="34" y="44" width="92" height="34" rx="7" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M40 53h80" stroke="#71717A" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="114" cy="53" r="3" fill="#F59E0B"/></svg>`,
   ),
   smartwatch: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#0f172a"/><rect x="68" y="18" width="24" height="22" rx="4" fill="#334155"/><rect x="68" y="80" width="24" height="22" rx="4" fill="#334155"/><rect x="58" y="38" width="44" height="44" rx="11" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/><path d="M80 51v10l7 4" stroke="#6366f1" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="68" y="18" width="24" height="20" rx="3" fill="none" stroke="#71717A" stroke-width="1.5"/><rect x="68" y="82" width="24" height="20" rx="3" fill="none" stroke="#71717A" stroke-width="1.5"/><rect x="58" y="38" width="44" height="44" rx="10" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M80 51v10l7 4" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   ),
 };
 

@@ -72,7 +72,7 @@ describe('WCAG 2.1 AA & UI Accessibility', () => {
       expect(
         screen.getByRole('heading', {
           level: 1,
-          name: /Campus Lost & Found Command Center/i,
+          name: /Campus Lost & Found/i,
         }),
       ).toBeInTheDocument();
     });
@@ -106,7 +106,7 @@ describe('WCAG 2.1 AA & UI Accessibility', () => {
     expect(descInput).toBeInTheDocument();
 
     const submitBtn = screen.getByRole('button', {
-      name: /Submit Report & Run Matching Detective/i,
+      name: /Submit Report/i,
     });
     await user.click(submitBtn);
 

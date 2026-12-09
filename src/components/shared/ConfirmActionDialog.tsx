@@ -31,7 +31,7 @@ export function ConfirmActionDialog({
   cancelLabel = 'Cancel',
   onConfirm,
   loading = false,
-  variant = 'emerald',
+  variant = 'default',
 }: ConfirmActionDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -42,7 +42,7 @@ export function ConfirmActionDialog({
         </DialogHeader>
         <DialogFooter>
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => onOpenChange(false)}
             disabled={loading}
           >

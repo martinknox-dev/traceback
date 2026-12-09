@@ -1,14 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  KeyRound,
-  Loader2,
-  QrCode,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2, QrCode, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { AgentTraceTimeline } from '@/components/shared/AgentTraceTimeline';
 import { CampusZoneBadge } from '@/components/shared/CampusZoneBadge';
@@ -98,13 +91,15 @@ export function VerificationRecoveryWorkspace({
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Ownership Verification & Recovery Desk"
-          description="Autonomous challenge questions protect found items from false claims before issuing QR handoff passes."
+          kicker="Verification & Pickup"
+          title="Recovery Desk"
+          description="Confirm private ownership clues before issuing a claim pass and scheduling desk pickup."
+          className="border-b border-white/[0.08]"
         />
         <EmptyState
           icon={ShieldCheck}
-          title="No matches available for verification"
-          description="Submit a Lost or Found report first so the Matching Detective can pair candidates."
+          title="No matches ready for verification"
+          description="Submit a Lost or Found report first to generate match candidates."
         />
       </div>
     );
@@ -198,80 +193,76 @@ export function VerificationRecoveryWorkspace({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Ownership Verification & Recovery Desk"
-        description="Verify private distinguishing clues without exposing hidden records, then issue a one-time QR Handoff Pass."
+        kicker="Verification & Pickup"
+        title="Recovery Desk"
+        description="Confirm private ownership clues before issuing a claim pass and scheduling desk pickup."
+        className="border-b border-white/[0.08]"
       />
 
-      {/* Match Switcher */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/75 p-4">
-        <label
-          htmlFor="active-match-select"
-          className="text-sm font-medium text-slate-200"
-        >
-          Active Case:
-        </label>
-        <div className="min-w-[280px] flex-1 max-w-md">
-          <Select value={activeMatch.id} onValueChange={onSelectMatch}>
-            <SelectTrigger id="active-match-select">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {matches.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.lostItem.title} ({m.overallScore}% · {m.status})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {/* Active Case Selector Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-4">
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <label
+            htmlFor="active-match-select"
+            className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+          >
+            Active Case
+          </label>
+          <div className="min-w-[260px] max-w-md flex-1">
+            <Select value={activeMatch.id} onValueChange={onSelectMatch}>
+              <SelectTrigger id="active-match-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {matches.map((m, idx) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    CASE-{String(idx + 1).padStart(2, '0')} · {m.lostItem.title} ({m.overallScore}%)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <StatusBadge status={activeMatch.status} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Verification Gate */}
+        {/* Left: Ownership Verification Panel */}
         <section
           aria-labelledby="verification-gate-heading"
-          className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/80 p-5 lg:col-span-7"
+          className="space-y-5 rounded-xl border border-white/[0.08] bg-[#111113] p-5 lg:col-span-7"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
             <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+                Step 01 · Ownership Check
+              </p>
               <h2
                 id="verification-gate-heading"
-                className="text-base font-semibold text-slate-100"
+                className="mt-1 text-base font-semibold tracking-[-0.015em] text-[#F4F4F5]"
               >
-                Step 1 · Autonomous Ownership Verification
+                {activeMatch.foundItem.title}
               </h2>
-              <p className="mt-1 text-xs text-slate-300">
-                Matched Found Item: <strong className="text-slate-100">{activeMatch.foundItem.title}</strong>
-              </p>
             </div>
             <CampusZoneBadge zoneId={activeMatch.foundItem.zoneId} />
           </div>
 
           <FormErrorAlert message={errorMsg} />
 
-          {/* Evaluation Result Banner (aria-live) */}
+          {/* Live Verdict Reveal */}
           <div aria-live="polite">
             {verificationSummary ? (
-              <div
-                className={`rounded-xl border p-4 ${
-                  verificationSummary.verdict === 'VERIFIED'
-                    ? 'border-emerald-500/40 bg-emerald-950/30'
-                    : verificationSummary.verdict === 'NEEDS_REVIEW'
-                      ? 'border-amber-500/40 bg-amber-950/30'
-                      : 'border-rose-500/40 bg-rose-950/30'
-                }`}
-              >
+              <div className="rounded-xl border border-white/[0.10] bg-[#141417] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                  <div className="flex items-center gap-2 text-sm font-medium text-[#F4F4F5]">
                     {verificationSummary.verdict === 'VERIFIED' ? (
                       <CheckCircle2
-                        className="h-4 w-4 text-emerald-300"
+                        className="h-4 w-4 text-[#34D399]"
                         aria-hidden="true"
                       />
                     ) : (
                       <ShieldAlert
-                        className="h-4 w-4 text-amber-300"
+                        className="h-4 w-4 text-[#F59E0B]"
                         aria-hidden="true"
                       />
                     )}
@@ -286,37 +277,38 @@ export function VerificationRecoveryWorkspace({
                           : 'rose'
                     }
                   >
-                    {verificationSummary.confidenceScore}% Confidence
+                    {verificationSummary.confidenceScore}% CONFIDENCE
                   </Badge>
                 </div>
 
                 <ConfidenceMeter
                   className="mt-3"
-                  label="Ownership Confidence"
+                  label="Ownership Match"
                   value={verificationSummary.confidenceScore}
                 />
-                <p className="mt-3 text-xs leading-relaxed text-slate-200">
+                <p className="mt-3 text-xs leading-relaxed text-[#A1A1AA]">
                   {verificationSummary.rationale}
                 </p>
               </div>
             ) : null}
           </div>
 
-          {/* Interactive Verification Questions */}
           {activeMatch.status === 'MATCHED' ||
           activeMatch.status === 'VERIFYING' ? (
             !session || session.evaluation ? (
-              <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-5">
-                <p className="text-sm text-slate-200">
-                  Launch the Verification Agent to generate 2–3 non-leading challenge questions from the found item&apos;s protected server-only clues.
+              <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#141417] p-5">
+                <p className="text-sm text-[#A1A1AA]">
+                  Generate non-leading challenge questions derived from the found item&apos;s private desk notes.
                 </p>
                 {activeMatch.id === 'match-demo-earbuds' ? (
-                  <p className="mt-2 rounded-lg border border-indigo-500/30 bg-indigo-950/40 p-2.5 text-xs text-indigo-200">
-                    Guided Demo Hint: Describe the <strong>red dot sticker inside the lid</strong> and the <strong>diagonal scratch near the USB-C port</strong> (plus the <strong>medium-blue tip on the right earbud</strong>) to pass with high confidence.
+                  <p className="rounded-lg border border-white/[0.08] bg-[#18181B] p-3 text-xs text-[#A1A1AA]">
+                    <span className="font-mono text-[#F4F4F5]">DEMO HINT:</span>{' '}
+                    Mention the <strong className="text-[#F4F4F5]">red dot sticker inside the lid</strong>,{' '}
+                    <strong className="text-[#F4F4F5]">diagonal scratch near the USB-C port</strong>, and{' '}
+                    <strong className="text-[#F4F4F5]">medium-blue tip on the right earbud</strong>.
                   </p>
                 ) : null}
                 <Button
-                  className="mt-4"
                   onClick={() => void handleGenerateQuestions()}
                   disabled={starting}
                 >
@@ -326,10 +318,10 @@ export function VerificationRecoveryWorkspace({
                     <KeyRound className="h-4 w-4" aria-hidden="true" />
                   )}
                   {starting
-                    ? 'Generating Challenge Questions...'
+                    ? 'Generating Questions...'
                     : session?.evaluation
-                      ? 'Retry Ownership Verification'
-                      : 'Start Ownership Verification'}
+                      ? 'Retry Ownership Check'
+                      : 'Start Ownership Check'}
                 </Button>
               </div>
             ) : (
@@ -338,9 +330,12 @@ export function VerificationRecoveryWorkspace({
                   <div key={q.id} className="space-y-1.5">
                     <label
                       htmlFor={`ver-q-${q.id}`}
-                      className="block text-sm font-medium text-slate-100"
+                      className="flex items-baseline gap-2 text-sm font-medium text-[#F4F4F5]"
                     >
-                      Question {idx + 1}: {q.prompt}
+                      <span className="font-mono text-xs text-[#8A8A93]">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span>{q.prompt}</span>
                     </label>
                     <Textarea
                       id={`ver-q-${q.id}`}
@@ -356,11 +351,11 @@ export function VerificationRecoveryWorkspace({
                   </div>
                 ))}
 
-                <Button type="submit" variant="emerald" disabled={submitting}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Evaluating Answers...
+                      Evaluating Proof...
                     </>
                   ) : (
                     'Submit Ownership Proof'
@@ -370,176 +365,199 @@ export function VerificationRecoveryWorkspace({
             )
           ) : null}
 
-          {/* Audit Trace */}
-          <div className="border-t border-slate-800 pt-4">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-300">
-              Audit Trail
+          <div className="border-t border-white/[0.08] pt-4">
+            <h3 className="mb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+              Execution Log
             </h3>
             <AgentTraceTimeline steps={activeMatch.agentTrace} />
           </div>
         </section>
 
-        {/* Right: Recovery Handoff Pass & QR */}
+        {/* Right: Physical Claim Ticket / Handoff Pass */}
         <section
           aria-labelledby="recovery-pass-heading"
-          className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/80 p-5 lg:col-span-5"
+          className="space-y-4 lg:col-span-5"
         >
-          <h2
-            id="recovery-pass-heading"
-            className="text-base font-semibold text-slate-100"
-          >
-            Step 2 · Recovery Handoff Pass
-          </h2>
-
-          {!handoff ? (
-            <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-6 text-center">
-              <QrCode
-                className="mx-auto mb-3 h-10 w-10 text-slate-400"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-medium text-slate-200">
-                Handoff Pass Locked
+          <div className="overflow-hidden rounded-xl border border-white/[0.12] bg-[#111113]">
+            <div className="border-b border-white/[0.08] px-5 py-4">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+                Step 02 · Claim Ticket
               </p>
-              <p className="mt-1 text-xs text-slate-300">
-                Pass ownership verification (&ge; 75% confidence) to unlock your one-time Recovery Code and QR Pass.
-              </p>
+              <h2
+                id="recovery-pass-heading"
+                className="mt-1 text-base font-semibold tracking-[-0.015em] text-[#F4F4F5]"
+              >
+                Recovery Handoff Pass
+              </h2>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex flex-col items-center rounded-xl border border-emerald-500/40 bg-slate-950 p-5 text-center">
-                <span className="text-xs font-medium uppercase tracking-wider text-emerald-300">
-                  One-Time Recovery Code
-                </span>
-                <p className="mt-1 font-mono text-2xl font-bold tracking-wider text-white">
-                  {handoff.handoffCode}
-                </p>
 
-                <img
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(handoff.qrSvg)}`}
-                  alt={`Scannable QR pass for handoff code ${handoff.handoffCode}`}
-                  className="mt-4 h-40 w-40 rounded-lg border border-slate-700 bg-white p-2"
-                />
-                <p className="mt-2 text-xs text-slate-300">
-                  Present this QR code at the scheduled campus desk.
+            {!handoff ? (
+              <div className="p-8 text-center">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-[#8A8A93]">
+                  <QrCode className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-[#F4F4F5]">
+                  Claim Pass Locked
+                </p>
+                <p className="mt-1 text-xs text-[#8A8A93]">
+                  Complete ownership verification (&ge; 75% confidence) to issue a one-time handoff code and QR ticket.
                 </p>
               </div>
-
-              {activeMatch.status === 'VERIFIED' ||
-              activeMatch.status === 'HANDOFF_SCHEDULED' ? (
-                <form onSubmit={handleSchedulePickup} className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="pickup-desk-select"
-                      className="block text-xs font-medium text-slate-200"
-                    >
-                      Safe Campus Pickup Desk
-                    </label>
-                    <Select value={pickupDesk} onValueChange={setPickupDesk}>
-                      <SelectTrigger id="pickup-desk-select">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PICKUP_DESKS.map((desk) => (
-                          <SelectItem key={desk} value={desk}>
-                            {desk}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="pickup-window-input"
-                      className="block text-xs font-medium text-slate-200"
-                    >
-                      Preferred Pickup Window
-                    </label>
-                    <Input
-                      id="pickup-window-input"
-                      value={pickupTime}
-                      onChange={(e) => setPickupTime(e.target.value)}
+            ) : (
+              <div>
+                {/* Ticket Upper Stub: Code + QR */}
+                <div className="flex flex-col items-center px-6 py-6 text-center">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#34D399]">
+                    Verified Claim Pass
+                  </span>
+                  <p className="mt-1.5 font-mono text-2xl font-medium tracking-[0.12em] text-[#F4F4F5]">
+                    {handoff.handoffCode}
+                  </p>
+                  <div className="mt-4 rounded-lg border border-white/[0.12] bg-[#F4F4F5] p-2.5">
+                    <img
+                      src={`data:image/svg+xml;utf8,${encodeURIComponent(handoff.qrSvg)}`}
+                      alt={`Scannable QR pass for handoff code ${handoff.handoffCode}`}
+                      className="h-36 w-36"
                     />
                   </div>
-
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    className="w-full"
-                    disabled={scheduling}
-                  >
-                    {scheduling
-                      ? 'Saving Pickup Slot...'
-                      : handoff.pickupDesk
-                        ? 'Update Pickup Desk & Time'
-                        : 'Schedule Safe Pickup'}
-                  </Button>
-                </form>
-              ) : null}
-
-              {handoff.pickupDesk ? (
-                <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-xs text-slate-200">
-                  <div>
-                    <span className="text-slate-300">Scheduled Desk: </span>
-                    <strong className="text-white">{handoff.pickupDesk}</strong>
-                  </div>
-                  <div className="mt-1">
-                    <span className="text-slate-300">Window: </span>
-                    <strong className="text-white">{handoff.pickupTime}</strong>
-                  </div>
                 </div>
-              ) : null}
 
-              {activeMatch.status !== 'RECOVERED' ? (
-                <div className="space-y-2 border-t border-slate-800 pt-3">
-                  <label
-                    htmlFor="staff-steward-input"
-                    className="block text-xs font-medium text-slate-200"
-                  >
-                    Desk Steward Confirming Handover
-                  </label>
-                  <Input
-                    id="staff-steward-input"
-                    value={staffName}
-                    onChange={(e) => setStaffName(e.target.value)}
+                {/* Perforated Ticket Divider with Notches */}
+                <div className="relative flex items-center">
+                  <span
+                    className="-ml-2.5 h-5 w-5 rounded-full border border-white/[0.12] bg-[#09090B]"
+                    aria-hidden="true"
                   />
-                  <Button
-                    variant="emerald"
-                    className="w-full"
-                    onClick={() => setConfirmOpen(true)}
-                  >
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Confirm Item Handed Over
-                  </Button>
+                  <div className="flex-1 border-t border-dashed border-white/[0.16]" />
+                  <span
+                    className="-mr-2.5 h-5 w-5 rounded-full border border-white/[0.12] bg-[#09090B]"
+                    aria-hidden="true"
+                  />
                 </div>
-              ) : (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-4 text-xs text-emerald-200">
-                  <p className="font-semibold text-emerald-100">
-                    Case Closed · Item Recovered
-                  </p>
-                  <p className="mt-1">
-                    Verified by {handoff.verifiedByStaff} on{' '}
-                    {handoff.recoveredAt
-                      ? formatDateTime(handoff.recoveredAt)
-                      : 'campus desk'}
-                    .
-                  </p>
+
+                {/* Ticket Lower Stub: Desk Schedule & Closure */}
+                <div className="space-y-4 px-5 py-5">
+                  {activeMatch.status === 'VERIFIED' ||
+                  activeMatch.status === 'HANDOFF_SCHEDULED' ? (
+                    <form onSubmit={handleSchedulePickup} className="space-y-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="pickup-desk-select"
+                          className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+                        >
+                          Pickup Desk
+                        </label>
+                        <Select value={pickupDesk} onValueChange={setPickupDesk}>
+                          <SelectTrigger id="pickup-desk-select">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PICKUP_DESKS.map((desk) => (
+                              <SelectItem key={desk} value={desk}>
+                                {desk}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="pickup-window-input"
+                          className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+                        >
+                          Pickup Window
+                        </label>
+                        <Input
+                          id="pickup-window-input"
+                          value={pickupTime}
+                          onChange={(e) => setPickupTime(e.target.value)}
+                        />
+                      </div>
+
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        className="w-full"
+                        disabled={scheduling}
+                      >
+                        {scheduling
+                          ? 'Saving Schedule...'
+                          : handoff.pickupDesk
+                            ? 'Update Pickup Desk & Window'
+                            : 'Schedule Pickup'}
+                      </Button>
+                    </form>
+                  ) : null}
+
+                  {handoff.pickupDesk ? (
+                    <div className="space-y-1 rounded-lg border border-white/[0.08] bg-[#141417] p-3 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#8A8A93]">Desk</span>
+                        <span className="text-right font-medium text-[#F4F4F5]">
+                          {handoff.pickupDesk}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#8A8A93]">Window</span>
+                        <span className="font-mono text-[#F4F4F5]">
+                          {handoff.pickupTime}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeMatch.status !== 'RECOVERED' ? (
+                    <div className="space-y-2.5 border-t border-white/[0.08] pt-4">
+                      <label
+                        htmlFor="staff-steward-input"
+                        className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+                      >
+                        Receiving Staff Name
+                      </label>
+                      <Input
+                        id="staff-steward-input"
+                        value={staffName}
+                        onChange={(e) => setStaffName(e.target.value)}
+                      />
+                      <Button
+                        className="w-full"
+                        onClick={() => setConfirmOpen(true)}
+                      >
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        Confirm Recovery
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-[#34D399]/30 bg-[#34D399]/10 p-3.5 text-xs">
+                      <p className="font-medium text-[#34D399]">
+                        Recovered · Case Closed
+                      </p>
+                      <p className="mt-1 text-[#A1A1AA]">
+                        Signed off by {handoff.verifiedByStaff} on{' '}
+                        {handoff.recoveredAt
+                          ? formatDateTime(handoff.recoveredAt)
+                          : 'campus desk'}
+                        .
+                      </p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
       <ConfirmActionDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Confirm Item Handover"
-        description={`Verify that handoff code ${handoff?.handoffCode ?? ''} was presented and close this recovery case permanently.`}
-        confirmLabel="Confirm Item Handed Over"
+        title="Confirm Item Recovery"
+        description={`Confirm that claim pass ${handoff?.handoffCode ?? ''} was verified at the desk and close this case.`}
+        confirmLabel="Confirm Recovery"
         onConfirm={() => void handleConfirmHandover()}
         loading={completing}
-        variant="emerald"
+        variant="default"
       />
     </div>
   );

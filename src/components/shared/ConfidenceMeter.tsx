@@ -16,19 +16,19 @@ export function ConfidenceMeter({
   const clamped = clampScore(value);
   const barColor =
     clamped >= 75
-      ? 'bg-emerald-500'
+      ? 'bg-[#34D399]'
       : clamped >= 50
-        ? 'bg-indigo-500'
-        : 'bg-amber-500';
+        ? 'bg-[#60A5FA]'
+        : 'bg-[#F59E0B]';
 
   return (
     <div className={cn('space-y-1.5', className)}>
       <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-slate-200">{label}</span>
-        <span className="font-mono text-slate-200">
+        <span className="font-medium text-[#A1A1AA]">{label}</span>
+        <span className="font-mono tabular-nums text-[#F4F4F5]">
           {clamped}%
           {detail ? (
-            <span className="ml-1.5 font-sans text-slate-300">({detail})</span>
+            <span className="ml-1.5 text-[#8A8A93]">({detail})</span>
           ) : null}
         </span>
       </div>
@@ -38,7 +38,7 @@ export function ConfidenceMeter({
         aria-valuenow={clamped}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="h-2 w-full overflow-hidden rounded-full bg-slate-800"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[#18181B]"
       >
         <div
           className={cn('h-full rounded-full transition-all', barColor)}

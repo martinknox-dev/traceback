@@ -17,7 +17,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm',
+      'fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px]',
       className,
     )}
     {...props}
@@ -34,7 +34,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl focus:outline-none',
+        'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-white/[0.12] bg-[#111113] p-6 text-[#F4F4F5] shadow-2xl focus:outline-none',
         className,
       )}
       {...props}
@@ -42,7 +42,7 @@ export const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Close dialog"
-        className="absolute right-4 top-4 rounded-md p-1 text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+        className="absolute right-4 top-4 rounded-md p-1 text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#F4F4F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5]"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </DialogPrimitive.Close>
@@ -81,7 +81,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-lg font-semibold leading-none text-slate-100', className)}
+    className={cn('text-lg font-semibold leading-none tracking-[-0.02em] text-[#F4F4F5]', className)}
     {...props}
   />
 ));
@@ -93,7 +93,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-slate-300', className)}
+    className={cn('text-sm text-[#A1A1AA]', className)}
     {...props}
   />
 ));

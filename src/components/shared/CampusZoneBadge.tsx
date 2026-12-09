@@ -12,11 +12,11 @@ export function CampusZoneBadge({ zoneId, className }: CampusZoneBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-xs text-slate-200',
+        'inline-flex items-center gap-1.5 text-xs text-[#A1A1AA]',
         className,
       )}
     >
-      <MapPin className="h-3 w-3 text-indigo-300" aria-hidden="true" />
+      <MapPin className="h-3.5 w-3.5 text-[#8A8A93]" aria-hidden="true" />
       <span>{zone.name}</span>
     </span>
   );

@@ -77,7 +77,7 @@ export function ReportItemForm({
       const compressed = await compressImageFile(file);
       setImageDataUrl(compressed.dataUrl);
       toast.success(
-        `Photo optimized (${Math.round(compressed.byteLength / 1024)} KB) for Gemini Vision.`,
+        `Photo ready (${Math.round(compressed.byteLength / 1024)} KB).`,
       );
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -132,8 +132,8 @@ export function ReportItemForm({
 
       toast.success(
         data.aiEngine === 'gemini'
-          ? 'Gemini Vision populated item attributes.'
-          : 'Deterministic intake extracted attributes from your description.',
+          ? 'Gemini extracted item details.'
+          : 'Extracted item details using offline fallback.',
       );
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -199,10 +199,12 @@ export function ReportItemForm({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        title="Report a Lost or Found Item"
-        description="Intake & Vision Agent extracts searchable attributes while locking private verification clues server-side."
+        kicker="New Entry"
+        title="Report an Item"
+        description="Log a lost or found item. Private ownership clues on found items remain hidden on the server."
+        className="border-b border-white/[0.08]"
       />
 
       <form
@@ -210,36 +212,38 @@ export function ReportItemForm({
         noValidate
         className="grid gap-6 lg:grid-cols-12"
       >
-        {/* Left Column: Photo + Vision Auto-Fill */}
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/75 p-5 lg:col-span-5">
+        {/* Left Column: Mode + Photo Dropzone */}
+        <div className="space-y-5 rounded-xl border border-white/[0.08] bg-[#111113] p-5 lg:col-span-5">
           <div className="space-y-2">
-            <span className="text-sm font-medium text-slate-100">
-              Report Type
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+              Entry Type
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#141417] p-1">
               <button
                 type="button"
                 onClick={() => setType('LOST')}
                 aria-pressed={type === 'LOST'}
-                className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
                   type === 'LOST'
-                    ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:text-white'
+                    ? 'bg-[#222226] text-[#F4F4F5]'
+                    : 'text-[#8A8A93] hover:text-[#F4F4F5]'
                 }`}
               >
-                I Lost an Item
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+                Report Lost Item
               </button>
               <button
                 type="button"
                 onClick={() => setType('FOUND')}
                 aria-pressed={type === 'FOUND'}
-                className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
                   type === 'FOUND'
-                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:text-white'
+                    ? 'bg-[#222226] text-[#F4F4F5]'
+                    : 'text-[#8A8A93] hover:text-[#F4F4F5]'
                 }`}
               >
-                I Found an Item
+                <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
+                Report Found Item
               </button>
             </div>
           </div>
@@ -247,9 +251,9 @@ export function ReportItemForm({
           <div className="space-y-2">
             <label
               htmlFor="item-photo-upload"
-              className="block text-sm font-medium text-slate-100"
+              className="block text-sm font-medium text-[#F4F4F5]"
             >
-              Item Photo (optional, max 4 MB)
+              Item Photo (optional)
             </label>
             <div
               onDragOver={(e) => {
@@ -262,10 +266,10 @@ export function ReportItemForm({
                 setDragActive(false);
                 void handleFileSelect(e.dataTransfer.files[0]);
               }}
-              className={`relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+              className={`relative flex flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition-colors ${
                 dragActive
-                  ? 'border-indigo-400 bg-indigo-950/30'
-                  : 'border-slate-700 bg-slate-950/70'
+                  ? 'border-white/40 bg-[#18181B]'
+                  : 'border-white/[0.14] bg-[#141417]'
               }`}
             >
               {imageDataUrl ? (
@@ -273,10 +277,10 @@ export function ReportItemForm({
                   <img
                     src={imageDataUrl}
                     alt="Uploaded item preview"
-                    className="mx-auto max-h-48 rounded-lg border border-slate-700 object-contain"
+                    className="mx-auto max-h-48 rounded-lg border border-white/[0.08] object-contain"
                   />
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => setImageDataUrl(undefined)}
                   >
@@ -287,14 +291,14 @@ export function ReportItemForm({
               ) : (
                 <>
                   <UploadCloud
-                    className="mb-2 h-8 w-8 text-indigo-300"
+                    className="mb-2.5 h-7 w-7 text-[#A1A1AA]"
                     aria-hidden="true"
                   />
-                  <p className="text-xs text-slate-200">
-                    Drag & drop a JPEG, PNG, or WebP photo here
+                  <p className="text-xs text-[#F4F4F5]">
+                    Drag &amp; drop a JPEG, PNG, or WebP photo
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-300">
-                    Automatically resized to 1024px before upload
+                  <p className="mt-1 font-mono text-[11px] text-[#8A8A93]">
+                    Max 4 MB · Auto-resized to 1024px
                   </p>
                   <input
                     ref={fileInputRef}
@@ -308,7 +312,7 @@ export function ReportItemForm({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="mt-3"
+                    className="mt-3.5"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     Choose Photo
@@ -320,8 +324,7 @@ export function ReportItemForm({
 
           <Button
             type="button"
-            variant="outline"
-            className="w-full border-indigo-500/50 text-indigo-200 hover:bg-indigo-950/50"
+            className="w-full"
             onClick={() => void handleAnalyzeWithVision()}
             disabled={analyzing}
           >
@@ -330,19 +333,19 @@ export function ReportItemForm({
             ) : (
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             )}
-            {analyzing ? 'Analyzing with Gemini...' : 'Analyze with Gemini Vision'}
+            {analyzing ? 'Extracting Details...' : 'Extract Details with Gemini'}
           </Button>
         </div>
 
         {/* Right Column: Structured Fields */}
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/75 p-5 lg:col-span-7">
+        <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#111113] p-5 lg:col-span-7">
           <FormErrorAlert id="report-form-error" message={formError} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <label
                 htmlFor="item-title"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 Item Title
               </label>
@@ -355,7 +358,7 @@ export function ReportItemForm({
                 aria-describedby={fieldErrors.title ? 'item-title-error' : undefined}
               />
               {fieldErrors.title ? (
-                <p id="item-title-error" className="text-xs text-rose-300">
+                <p id="item-title-error" className="text-xs text-[#F87171]">
                   {fieldErrors.title}
                 </p>
               ) : null}
@@ -364,7 +367,7 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-category"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 Category
               </label>
@@ -388,7 +391,7 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-zone"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 Campus Zone
               </label>
@@ -409,7 +412,7 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-occurred-at"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 {type === 'LOST' ? 'When Last Seen' : 'When Found'}
               </label>
@@ -424,7 +427,7 @@ export function ReportItemForm({
                 }
               />
               {fieldErrors.occurredAt ? (
-                <p id="item-occurred-error" className="text-xs text-rose-300">
+                <p id="item-occurred-error" className="text-xs text-[#F87171]">
                   {fieldErrors.occurredAt}
                 </p>
               ) : null}
@@ -433,7 +436,7 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-brand"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 Brand or Model
               </label>
@@ -448,9 +451,9 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-colors"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
-                Primary Colors (comma-separated)
+                Primary Colors
               </label>
               <Input
                 id="item-colors"
@@ -463,9 +466,9 @@ export function ReportItemForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="item-tags"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
-                Semantic Tags
+                Keywords
               </label>
               <Input
                 id="item-tags"
@@ -478,7 +481,7 @@ export function ReportItemForm({
             <div className="space-y-1.5 sm:col-span-2">
               <label
                 htmlFor="item-description"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
                 Description
               </label>
@@ -493,7 +496,7 @@ export function ReportItemForm({
                 }
               />
               {fieldErrors.description ? (
-                <p id="item-description-error" className="text-xs text-rose-300">
+                <p id="item-description-error" className="text-xs text-[#F87171]">
                   {fieldErrors.description}
                 </p>
               ) : null}
@@ -504,11 +507,11 @@ export function ReportItemForm({
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="item-hidden-clues"
-                    className="block text-sm font-medium text-slate-100"
+                    className="block text-sm font-medium text-[#F4F4F5]"
                   >
-                    Private Verification Clues (one per line)
+                    Private Ownership Clues (one per line)
                   </label>
-                  <Badge variant="emerald">Server-Only · Never Public</Badge>
+                  <Badge variant="emerald">Private · Server-Only</Badge>
                 </div>
                 <Textarea
                   id="item-hidden-clues"
@@ -516,8 +519,8 @@ export function ReportItemForm({
                   onChange={(e) => setHiddenCluesInput(e.target.value)}
                   placeholder="e.g. Red dot sticker inside lid hinge&#10;Small scratch near USB-C port"
                 />
-                <p className="text-xs text-slate-300">
-                  Used strictly by the Ownership Verification Agent to screen claimants. Stripped from all public API responses.
+                <p className="text-xs text-[#8A8A93]">
+                  Never displayed publicly. Used only to verify the true owner during claims.
                 </p>
               </div>
             ) : null}
@@ -525,9 +528,9 @@ export function ReportItemForm({
             <div className="space-y-1.5 sm:col-span-2">
               <label
                 htmlFor="item-contact"
-                className="block text-sm font-medium text-slate-100"
+                className="block text-sm font-medium text-[#F4F4F5]"
               >
-                Campus Contact Reference (private, never shown publicly)
+                Campus Contact Email (private)
               </label>
               <Input
                 id="item-contact"
@@ -538,15 +541,15 @@ export function ReportItemForm({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end border-t border-white/[0.08] pt-4">
             <Button type="submit" size="lg" disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Running Intake & Matching Pipeline...
+                  Submitting &amp; Scanning Matches...
                 </>
               ) : (
-                'Submit Report & Run Matching Detective'
+                'Submit Report'
               )}
             </Button>
           </div>

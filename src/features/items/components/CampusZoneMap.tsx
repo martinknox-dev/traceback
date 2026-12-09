@@ -1,6 +1,5 @@
 'use client';
 
-import { MapPin } from 'lucide-react';
 import type { PublicItemDTO } from '@/features/items/schemas';
 import { CAMPUS_ZONES } from '@/lib/campusZones';
 import { cn } from '@/lib/utils';
@@ -10,6 +9,17 @@ interface CampusZoneMapProps {
   selectedZoneId: string;
   onSelectZone: (zoneId: string) => void;
 }
+
+const BUILDING_FOOTPRINTS = [
+  { id: 'central-library', x: 40, y: 29, w: 16, h: 12 },
+  { id: 'main-cafeteria', x: 22, y: 49, w: 15, h: 11 },
+  { id: 'tech-block-a', x: 61, y: 19, w: 15, h: 11 },
+  { id: 'innovation-lab', x: 43, y: 10, w: 14, h: 10 },
+  { id: 'auditorium', x: 46, y: 63, w: 16, h: 11 },
+  { id: 'sports-complex', x: 9, y: 67, w: 15, h: 12 },
+  { id: 'main-gate-security', x: 78, y: 40, w: 13, h: 10 },
+  { id: 'bus-bay', x: 8, y: 36, w: 13, h: 10 },
+] as const;
 
 export function CampusZoneMap({
   items,
@@ -26,90 +36,99 @@ export function CampusZoneMap({
   }
 
   return (
-    <section
-      aria-labelledby="campus-map-heading"
-      className="rounded-xl border border-slate-800 bg-slate-900/75 p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <section aria-labelledby="campus-zones-heading" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-3">
           <h2
-            id="campus-map-heading"
-            className="text-base font-semibold text-slate-100"
+            id="campus-zones-heading"
+            className="text-base font-semibold tracking-[-0.015em] text-[#F4F4F5]"
           >
-            Campus Zone Radar
+            Campus Zones
           </h2>
-          <p className="text-xs text-slate-300">
-            Select a campus building or transit zone to filter active reports and matches.
-          </p>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+            8 Sites
+          </span>
         </div>
         {selectedZoneId !== 'ALL' ? (
           <button
             type="button"
             onClick={() => onSelectZone('ALL')}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-indigo-400"
+            className="rounded-md border border-white/[0.12] bg-[#18181B] px-2.5 py-1 font-mono text-[11px] text-[#F4F4F5] transition-colors hover:border-white/[0.24] hover:bg-[#222226]"
           >
-            Show all 8 zones
+            Clear filter
           </button>
         ) : null}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-12">
-        {/* Schematic Interactive Map */}
-        <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950 p-3 lg:col-span-7">
+      <div className="grid overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113] lg:grid-cols-12">
+        {/* Left: Minimal Architectural Site Plan */}
+        <div className="relative bg-[#0E0E10] p-4 lg:col-span-7">
           <div className="relative aspect-[16/10] w-full">
             <svg
-              viewBox="0 0 100 90"
+              viewBox="0 0 100 88"
               className="h-full w-full"
               role="img"
-              aria-label="Schematic map of 8 campus zones"
+              aria-label="Architectural site plan of 8 campus zones"
             >
-              {/* Grid and campus walkways */}
               <defs>
                 <pattern
-                  id="campus-grid"
-                  width="10"
-                  height="10"
+                  id="arch-dot-grid"
+                  width="5"
+                  height="5"
                   patternUnits="userSpaceOnUse"
                 >
-                  <path
-                    d="M 10 0 L 0 0 0 10"
-                    fill="none"
-                    stroke="#1e293b"
-                    strokeWidth="0.35"
-                  />
+                  <circle cx="0.8" cy="0.8" r="0.35" fill="rgba(255,255,255,0.09)" />
                 </pattern>
               </defs>
-              <rect width="100" height="90" fill="url(#campus-grid)" rx="3" />
-              {/* Main campus pathways */}
+              <rect width="100" height="88" fill="url(#arch-dot-grid)" />
+
+              {/* Orthogonal campus walkways */}
               <path
-                d="M14 42 L48 36 L68 26 M48 36 L50 16 M48 36 L30 56 L16 74 M48 36 L54 70 M48 36 L84 46"
+                d="M14 41 H84 M48 15 V69 M29 41 V54 H16 V67 M48 24 H68"
                 fill="none"
-                stroke="#334155"
-                strokeWidth="0.9"
-                strokeDasharray="1.8 1.4"
-              />
-              <circle
-                cx="48"
-                cy="36"
-                r="26"
-                fill="none"
-                stroke="#1e293b"
+                stroke="rgba(255,255,255,0.08)"
                 strokeWidth="0.7"
               />
+
+              {/* Geometric building footprints */}
+              {BUILDING_FOOTPRINTS.map((b) => {
+                const isSelected = selectedZoneId === b.id;
+                return (
+                  <rect
+                    key={b.id}
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    rx="1"
+                    fill={isSelected ? '#1E1E22' : '#161619'}
+                    stroke={
+                      isSelected
+                        ? 'rgba(244,244,245,0.55)'
+                        : 'rgba(255,255,255,0.09)'
+                    }
+                    strokeWidth={isSelected ? '0.6' : '0.4'}
+                  />
+                );
+              })}
             </svg>
 
-            {/* Keyboard-accessible Zone Pins overlaid cleanly */}
+            {/* Architectural corner scale marker */}
+            <div className="pointer-events-none absolute left-1.5 top-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8A93]">
+              CAMPUS NORTH · 1:2500
+            </div>
+
+            {/* Interactive Zone Nodes */}
             {CAMPUS_ZONES.map((zone) => {
               const counts = countByZone.get(zone.id) ?? { lost: 0, found: 0 };
               const total = counts.lost + counts.found;
               const isSelected = selectedZoneId === zone.id;
+
               return (
                 <button
                   key={zone.id}
                   type="button"
-                  onClick={() =>
-                    onSelectZone(isSelected ? 'ALL' : zone.id)
-                  }
+                  onClick={() => onSelectZone(isSelected ? 'ALL' : zone.id)}
                   aria-pressed={isSelected}
                   aria-label={`${zone.name}: ${counts.lost} lost, ${counts.found} found`}
                   style={{
@@ -117,25 +136,23 @@ export function CampusZoneMap({
                     top: `${zone.mapY}%`,
                   }}
                   className={cn(
-                    'group absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400',
+                    'absolute -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5]',
                     isSelected
-                      ? 'z-20 border-indigo-300 bg-indigo-600 text-white shadow-lg'
+                      ? 'z-20 border-[#F4F4F5] bg-[#F4F4F5] text-[#09090B]'
                       : total > 0
-                        ? 'z-10 border-slate-600 bg-slate-900/95 text-slate-100 hover:border-indigo-400'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500',
+                        ? 'z-10 border-white/[0.16] bg-[#18181B] text-[#F4F4F5] hover:border-[#F59E0B]/70'
+                        : 'border-white/[0.08] bg-[#111113] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#F4F4F5]',
                   )}
                 >
-                  <span className="flex items-center gap-1 whitespace-nowrap">
-                    <MapPin
-                      className={cn(
-                        'h-3 w-3',
-                        isSelected ? 'text-white' : 'text-indigo-300',
-                      )}
-                      aria-hidden="true"
-                    />
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
                     <span>{zone.shortName}</span>
                     {total > 0 ? (
-                      <span className="rounded-full bg-slate-800 px-1.5 text-[10px] text-indigo-200">
+                      <span
+                        className={cn(
+                          'font-mono text-[10px] tabular-nums',
+                          isSelected ? 'text-[#09090B]' : 'text-[#A1A1AA]',
+                        )}
+                      >
                         {total}
                       </span>
                     ) : null}
@@ -146,8 +163,8 @@ export function CampusZoneMap({
           </div>
         </div>
 
-        {/* Zone Quick-Filter Directory */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:col-span-5">
+        {/* Right: Scannable Hairline Directory List */}
+        <div className="divide-y divide-white/[0.06] border-t border-white/[0.08] lg:col-span-5 lg:border-l lg:border-t-0">
           {CAMPUS_ZONES.map((zone) => {
             const counts = countByZone.get(zone.id) ?? { lost: 0, found: 0 };
             const isSelected = selectedZoneId === zone.id;
@@ -158,24 +175,38 @@ export function CampusZoneMap({
                 onClick={() => onSelectZone(isSelected ? 'ALL' : zone.id)}
                 aria-pressed={isSelected}
                 className={cn(
-                  'flex flex-col justify-between rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400',
+                  'flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#F4F4F5]',
                   isSelected
-                    ? 'border-indigo-400 bg-indigo-950/50 text-white'
-                    : 'border-slate-800 bg-slate-950/70 text-slate-200 hover:border-slate-700 hover:bg-slate-900',
+                    ? 'bg-[#18181B] text-[#F4F4F5]'
+                    : 'bg-[#111113] hover:bg-[#18181B]',
                 )}
               >
-                <div>
-                  <div className="text-xs font-semibold text-slate-100">
-                    {zone.name}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {isSelected ? (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="truncate text-sm font-medium text-[#F4F4F5]">
+                      {zone.name}
+                    </span>
                   </div>
-                  <div className="text-[11px] text-slate-300">{zone.building}</div>
+                  <div className="truncate text-xs text-[#8A8A93]">
+                    {zone.building}
+                  </div>
                 </div>
-                <div className="mt-2 flex items-center gap-2 text-[11px]">
-                  <span className="text-amber-300">{counts.lost} lost</span>
-                  <span className="text-slate-600" aria-hidden="true">
-                    /
+                <div className="shrink-0 font-mono text-xs tabular-nums">
+                  <span className={counts.lost > 0 ? 'text-[#F59E0B]' : 'text-[#8A8A93]'}>
+                    {counts.lost}L
                   </span>
-                  <span className="text-emerald-300">{counts.found} found</span>
+                  <span className="mx-1.5 text-[#8A8A93]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className={counts.found > 0 ? 'text-[#34D399]' : 'text-[#8A8A93]'}>
+                    {counts.found}F
+                  </span>
                 </div>
               </button>
             );

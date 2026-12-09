@@ -4,27 +4,28 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5] disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm border border-indigo-500/40',
+          'bg-[#F4F4F5] text-[#09090B] hover:bg-white border border-[#F4F4F5]',
         secondary:
-          'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700',
+          'bg-[#18181B] text-[#F4F4F5] hover:bg-[#222226] border border-white/[0.12]',
         outline:
-          'border border-slate-700 bg-slate-900/60 text-slate-200 hover:bg-slate-800 hover:text-white',
-        ghost: 'text-slate-200 hover:bg-slate-800/80 hover:text-white',
+          'border border-white/[0.12] bg-transparent text-[#F4F4F5] hover:bg-[#18181B] hover:border-white/[0.20]',
+        ghost:
+          'text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#F4F4F5]',
         emerald:
-          'bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500/40',
+          'bg-[#F4F4F5] text-[#09090B] hover:bg-white border border-[#F4F4F5]',
         destructive:
-          'bg-rose-600 text-white hover:bg-rose-500 border border-rose-500/40',
+          'bg-[#F87171]/15 text-[#F87171] hover:bg-[#F87171]/25 border border-[#F87171]/30',
       },
       size: {
-        default: 'h-10 px-4 py-2',
+        default: 'h-9 px-4 py-2',
         sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-lg px-6 text-sm',
-        icon: 'h-10 w-10',
+        lg: 'h-10 rounded-lg px-5 text-sm',
+        icon: 'h-9 w-9',
       },
     },
     defaultVariants: {
