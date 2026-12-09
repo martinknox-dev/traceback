@@ -129,8 +129,8 @@ export function CommandCenterView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+            <div className="relative w-full sm:w-56">
               <label htmlFor="ledger-search" className="sr-only">
                 Search reported items
               </label>
@@ -143,11 +143,15 @@ export function CommandCenterView({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search item, brand, tag..."
-                className="h-9 w-56 pl-9"
+                className="h-9 w-full pl-9"
               />
             </div>
 
-            <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#141417] p-0.5">
+            <div
+              role="group"
+              aria-label="Filter items by type"
+              className="inline-flex rounded-lg border border-white/[0.08] bg-[#141417] p-0.5"
+            >
               {(['ALL', 'LOST', 'FOUND'] as const).map((mode) => (
                 <button
                   key={mode}

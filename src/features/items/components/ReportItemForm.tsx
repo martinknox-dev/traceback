@@ -213,10 +213,17 @@ export function ReportItemForm({
         {/* Left Column: Mode + Photo Dropzone */}
         <div className="space-y-5 rounded-xl border border-white/[0.08] bg-[#111113] p-5 lg:col-span-5">
           <div className="space-y-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]">
+            <span
+              id="entry-type-label"
+              className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+            >
               Entry Type
             </span>
-            <div className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#141417] p-1">
+            <div
+              role="group"
+              aria-labelledby="entry-type-label"
+              className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#141417] p-1"
+            >
               <button
                 type="button"
                 onClick={() => setType('LOST')}
@@ -280,7 +287,12 @@ export function ReportItemForm({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setImageDataUrl(undefined)}
+                    onClick={() => {
+                      setImageDataUrl(undefined);
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = '';
+                      }
+                    }}
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     Remove photo
@@ -296,12 +308,13 @@ export function ReportItemForm({
                     Drag &amp; drop a JPEG, PNG, or WebP photo
                   </p>
                   <p className="mt-1 font-mono text-[11px] text-[#8A8A93]">
-                    Max 4 MB · Auto-resized to 1024px
+                    Max 550 KB stored · Auto-resized to 1024px
                   </p>
                   <input
                     ref={fileInputRef}
                     id="item-photo-upload"
                     type="file"
+                    tabIndex={-1}
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handleFileSelect(e.target.files?.[0])}
                     className="sr-only"
@@ -373,7 +386,13 @@ export function ReportItemForm({
                 value={category}
                 onValueChange={(val) => setCategory(val as ItemCategory)}
               >
-                <SelectTrigger id="item-category">
+                <SelectTrigger
+                  id="item-category"
+                  aria-invalid={Boolean(fieldErrors.category)}
+                  aria-describedby={
+                    fieldErrors.category ? 'item-category-error' : undefined
+                  }
+                >
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -384,6 +403,11 @@ export function ReportItemForm({
                   ))}
                 </SelectContent>
               </Select>
+              {fieldErrors.category ? (
+                <p id="item-category-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.category}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -394,7 +418,13 @@ export function ReportItemForm({
                 Campus Zone
               </label>
               <Select value={zoneId} onValueChange={setZoneId}>
-                <SelectTrigger id="item-zone">
+                <SelectTrigger
+                  id="item-zone"
+                  aria-invalid={Boolean(fieldErrors.zoneId)}
+                  aria-describedby={
+                    fieldErrors.zoneId ? 'item-zone-error' : undefined
+                  }
+                >
                   <SelectValue placeholder="Select campus zone" />
                 </SelectTrigger>
                 <SelectContent>
@@ -405,6 +435,11 @@ export function ReportItemForm({
                   ))}
                 </SelectContent>
               </Select>
+              {fieldErrors.zoneId ? (
+                <p id="item-zone-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.zoneId}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -443,7 +478,16 @@ export function ReportItemForm({
                 value={brandOrModel}
                 onChange={(e) => setBrandOrModel(e.target.value)}
                 placeholder="e.g. SoundCore, Anker, HydroFlask"
+                aria-invalid={Boolean(fieldErrors.brandOrModel)}
+                aria-describedby={
+                  fieldErrors.brandOrModel ? 'item-brand-error' : undefined
+                }
               />
+              {fieldErrors.brandOrModel ? (
+                <p id="item-brand-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.brandOrModel}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -458,7 +502,16 @@ export function ReportItemForm({
                 value={colorsInput}
                 onChange={(e) => setColorsInput(e.target.value)}
                 placeholder="e.g. black, silver"
+                aria-invalid={Boolean(fieldErrors.primaryColors)}
+                aria-describedby={
+                  fieldErrors.primaryColors ? 'item-colors-error' : undefined
+                }
               />
+              {fieldErrors.primaryColors ? (
+                <p id="item-colors-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.primaryColors}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -473,7 +526,16 @@ export function ReportItemForm({
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder="e.g. earbuds, usb-c, wireless"
+                aria-invalid={Boolean(fieldErrors.semanticTags)}
+                aria-describedby={
+                  fieldErrors.semanticTags ? 'item-tags-error' : undefined
+                }
               />
+              {fieldErrors.semanticTags ? (
+                <p id="item-tags-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.semanticTags}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -516,8 +578,25 @@ export function ReportItemForm({
                   value={hiddenCluesInput}
                   onChange={(e) => setHiddenCluesInput(e.target.value)}
                   placeholder="e.g. Red dot sticker inside lid hinge&#10;Small scratch near USB-C port"
+                  aria-invalid={Boolean(fieldErrors.hiddenAttributes)}
+                  aria-describedby={
+                    fieldErrors.hiddenAttributes
+                      ? 'item-hidden-clues-error'
+                      : 'item-hidden-clues-help'
+                  }
                 />
-                <p className="text-xs text-[#8A8A93]">
+                {fieldErrors.hiddenAttributes ? (
+                  <p
+                    id="item-hidden-clues-error"
+                    className="text-xs text-[#F87171]"
+                  >
+                    {fieldErrors.hiddenAttributes}
+                  </p>
+                ) : null}
+                <p
+                  id="item-hidden-clues-help"
+                  className="text-xs text-[#8A8A93]"
+                >
                   Never displayed publicly. Used only to verify the true owner during claims.
                 </p>
               </div>
@@ -535,7 +614,16 @@ export function ReportItemForm({
                 value={contactHint}
                 onChange={(e) => setContactHint(e.target.value)}
                 placeholder="e.g. alex.m@campus.edu"
+                aria-invalid={Boolean(fieldErrors.contactHint)}
+                aria-describedby={
+                  fieldErrors.contactHint ? 'item-contact-error' : undefined
+                }
               />
+              {fieldErrors.contactHint ? (
+                <p id="item-contact-error" className="text-xs text-[#F87171]">
+                  {fieldErrors.contactHint}
+                </p>
+              ) : null}
             </div>
           </div>
 

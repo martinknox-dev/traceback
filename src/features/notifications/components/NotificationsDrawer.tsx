@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import type { NotificationRecord } from '@/features/notifications/schemas';
 import { formatRelativeTime } from '@/lib/dateUtils';
+import { formatRecipientRoleLabel } from '@/lib/utils';
 
 interface NotificationsDrawerProps {
   notifications: NotificationRecord[];
@@ -107,7 +108,7 @@ export function NotificationsDrawer({
                             aria-hidden="true"
                           />
                         ) : null}
-                        <span>{notif.recipientRole}</span>
+                        <span>{formatRecipientRoleLabel(notif.recipientRole)}</span>
                       </div>
                       <span className="text-[#8A8A93]">
                         {formatRelativeTime(notif.createdAt)}

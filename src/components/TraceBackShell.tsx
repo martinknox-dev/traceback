@@ -49,6 +49,17 @@ export function TraceBackShell() {
   }
 
   const isGemini = health.aiMode === 'gemini';
+  const isDegraded = health.aiStatus === 'degraded';
+  const aiLabel = isGemini
+    ? 'Gemini Live'
+    : isDegraded
+      ? 'Degraded Fallback'
+      : 'Deterministic Fallback';
+  const aiTitle = isGemini
+    ? 'AI Engine: Gemini Live'
+    : isDegraded
+      ? 'AI Engine: Degraded Fallback (Gemini unavailable)'
+      : 'AI Engine: Deterministic Fallback';
   const storageLabel =
     health.storage === 'firestore' ? 'Storage: Firestore' : 'Storage: Memory';
 
@@ -65,13 +76,13 @@ export function TraceBackShell() {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 h-14 border-b border-white/[0.08] bg-[#09090B]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090B]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6">
           {/* Left: Minimal Geometric Mark + Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('command')}
-            className="flex items-center gap-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5]"
+            className="flex h-14 items-center gap-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -90,24 +101,31 @@ export function TraceBackShell() {
             </span>
           </button>
 
-          {/* Center: Single-row Navigation Tabs with 2px Bottom Indicator */}
-          <nav aria-label="Primary navigation" className="hidden md:block">
-            <TabsList>
-              <TabsTrigger value="command">Overview</TabsTrigger>
-              <TabsTrigger value="matches">
+          {/* Center (wraps cleanly below on mobile): Single Navigation TabsList */}
+          <nav
+            aria-label="Primary navigation"
+            className="order-3 w-full border-t border-white/[0.08] md:order-none md:w-auto md:border-t-0"
+          >
+            <TabsList className="w-full justify-start overflow-x-auto md:w-auto">
+              <TabsTrigger value="command" className="h-11 md:h-14">
+                Overview
+              </TabsTrigger>
+              <TabsTrigger value="matches" className="h-11 md:h-14">
                 <span>Matches</span>
                 <span className="rounded bg-[#18181B] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#A1A1AA]">
                   {matches.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger value="recovery">Recovery Desk</TabsTrigger>
+              <TabsTrigger value="recovery" className="h-11 md:h-14">
+                Recovery Desk
+              </TabsTrigger>
             </TabsList>
           </nav>
 
           {/* Right: Engine Indicator, Notifications Bell, Primary CTA */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex h-14 items-center gap-2.5">
             <div
-              title={storageLabel}
+              title={`${aiTitle} · ${storageLabel}`}
               className="hidden items-center gap-2 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 sm:inline-flex"
             >
               <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -123,7 +141,7 @@ export function TraceBackShell() {
                 />
               </span>
               <span className="font-mono text-[11px] text-[#A1A1AA]">
-                {isGemini ? 'Gemini' : 'Fallback'}
+                {aiLabel}
               </span>
             </div>
 
@@ -136,7 +154,7 @@ export function TraceBackShell() {
             <Button
               size="sm"
               onClick={() => setActiveTab('report')}
-              aria-current={activeTab === 'report' ? 'page' : undefined}
+              aria-pressed={activeTab === 'report'}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Report Item</span>
@@ -144,26 +162,6 @@ export function TraceBackShell() {
           </div>
         </div>
       </header>
-
-      {/* Mobile Nav Bar (only visible < md) */}
-      <div className="border-b border-white/[0.08] bg-[#09090B] px-4 md:hidden">
-        <nav aria-label="Mobile navigation">
-          <TabsList className="w-full justify-start overflow-x-auto">
-            <TabsTrigger value="command" className="h-11">
-              Overview
-            </TabsTrigger>
-            <TabsTrigger value="matches" className="h-11">
-              <span>Matches</span>
-              <span className="rounded bg-[#18181B] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#A1A1AA]">
-                {matches.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="recovery" className="h-11">
-              Recovery Desk
-            </TabsTrigger>
-          </TabsList>
-        </nav>
-      </div>
 
       <main
         id="main-content"

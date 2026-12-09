@@ -31,7 +31,7 @@ import type {
 import { apiRequest } from '@/lib/apiClient';
 import { PICKUP_DESKS } from '@/lib/campusZones';
 import { formatDateTime } from '@/lib/dateUtils';
-import { getErrorMessage } from '@/lib/utils';
+import { formatVerdictLabel, getErrorMessage } from '@/lib/utils';
 
 interface VerificationRecoveryWorkspaceProps {
   matches: PublicMatchDTO[];
@@ -77,6 +77,7 @@ export function VerificationRecoveryWorkspace({
     Record<string, IssuedRecoveryPass>
   >({});
   const [answersById, setAnswersById] = useState<Record<string, string>>({});
+  const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [scheduling, setScheduling] = useState(false);
@@ -100,6 +101,7 @@ export function VerificationRecoveryWorkspace({
 
   useEffect(() => {
     setSession((prev) => (prev?.matchId === currentMatchId ? prev : null));
+    setAnswerErrors({});
     setErrorMsg(null);
     setHandoffCodeInput('');
     setHandoffCodeError(null);
@@ -206,10 +208,21 @@ export function VerificationRecoveryWorkspace({
       answer: (answersById[q.id] ?? '').trim(),
     }));
 
-    if (payload.some((a) => a.answer.length === 0)) {
+    const nextAnswerErrors: Record<string, string> = {};
+    for (const a of payload) {
+      if (a.answer.length === 0) {
+        nextAnswerErrors[a.questionId] =
+          'Please provide an answer for this verification question.';
+      }
+    }
+
+    if (Object.keys(nextAnswerErrors).length > 0) {
+      setAnswerErrors(nextAnswerErrors);
       setErrorMsg('Please answer all ownership verification questions.');
       return;
     }
+
+    setAnswerErrors({});
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -375,7 +388,9 @@ export function VerificationRecoveryWorkspace({
                         aria-hidden="true"
                       />
                     )}
-                    <span>Verdict: {verificationSummary.verdict}</span>
+                    <span>
+                      Verdict: {formatVerdictLabel(verificationSummary.verdict)}
+                    </span>
                   </div>
                   <Badge
                     variant={
@@ -441,14 +456,33 @@ export function VerificationRecoveryWorkspace({
                     <Textarea
                       id={`ver-q-${q.id}`}
                       value={answersById[q.id] ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setAnswersById((prev) => ({
                           ...prev,
                           [q.id]: e.target.value,
-                        }))
-                      }
+                        }));
+                        if (answerErrors[q.id]) {
+                          setAnswerErrors((prev) => {
+                            const next = { ...prev };
+                            delete next[q.id];
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder={q.placeholder ?? 'Enter specific ownership details...'}
+                      aria-invalid={Boolean(answerErrors[q.id])}
+                      aria-describedby={
+                        answerErrors[q.id] ? `ver-q-${q.id}-error` : undefined
+                      }
                     />
+                    {answerErrors[q.id] ? (
+                      <p
+                        id={`ver-q-${q.id}-error`}
+                        className="text-xs text-[#F87171]"
+                      >
+                        {answerErrors[q.id]}
+                      </p>
+                    ) : null}
                   </div>
                 ))}
 

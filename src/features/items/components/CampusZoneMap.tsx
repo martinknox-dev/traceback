@@ -61,8 +61,8 @@ export function CampusZoneMap({
       </div>
 
       <div className="grid overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113] lg:grid-cols-12">
-        {/* Left: Minimal Architectural Site Plan */}
-        <div className="relative bg-[#0E0E10] p-4 lg:col-span-7">
+        {/* Left: Minimal Architectural Site Plan (hidden on very narrow phones to prevent pin overlap) */}
+        <div className="relative hidden bg-[#0E0E10] p-4 sm:block lg:col-span-7">
           <div className="relative aspect-[16/10] w-full">
             <svg
               viewBox="0 0 100 88"

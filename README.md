@@ -19,21 +19,21 @@ flowchart LR
   User["Reporter / Claimant UI"] --> API["Thin Next.js Route Handlers"]
   API --> Orch["Orchestrator (src/server/agents/orchestrator.ts)"]
   Orch --> A1["1. IntakeVisionAgent (@google/genai)"]
-  A1 -->|Public DTO + Server Hidden Clues| Repo["ItemRepository (Firestore / Memory)"]
+  A1 -->|Public DTO + Server Hidden Clues| Repo["DataRepository (Firestore / Memory)"]
   Orch --> A2["2. MatchingDetectiveAgent"]
   A2 -->|Visual 50% + Haversine 25% + Time 25%| Repo
   Orch --> A3["3. VerificationAgent"]
   A3 -->|Non-leading Q&A + <user_input> Guard| Repo
   Orch --> A4["4. RecoveryCoordinatorAgent"]
-  A4 -->|Notifications + QR Handoff Pass| Repo
+  A4 -->|Notifications + Hashed One-Time Pass| Repo
 ```
 
 ---
 
 ## Google Services Integration
-- **Google Gemini (`@google/genai`):** Multimodal image + text attribute extraction, match rationale generation, and calibrated ownership evaluation (`GEMINI_MODEL=gemini-2.5-flash`). Automatically degrades to a deterministic fallback engine when `GEMINI_API_KEY` is absent so local tests and demos never fail.
-- **Google Cloud Firestore (`@google-cloud/firestore`):** Clean `DataRepository` abstraction (`FirestoreRepository` when `FIRESTORE_PROJECT_ID` is configured, pre-seeded `MemoryRepository` fallback otherwise).
-- **Google Cloud Run & Cloud Logging:** Stateless `output: 'standalone'` container listening on `0.0.0.0:${PORT:-8080}`, `/api/health` readiness endpoint, and structured JSON logs (`severity`, `message`, `component`, `timestamp`).
+- **Google Gemini (`@google/genai`):** Multimodal image + text attribute extraction, match rationale generation, and calibrated ownership evaluation (`GEMINI_MODEL=gemini-2.5-flash`) with per-request timeouts, transient 429/503 retries, and runtime health tracking. Automatically degrades to a deterministic fallback engine when `GEMINI_API_KEY` is absent or unavailable so local tests and demos never fail.
+- **Google Cloud Firestore (`@google-cloud/firestore`):** Clean `DataRepository` abstraction (`FirestoreRepository` with `ignoreUndefinedProperties: true` and transactional match transitions when `FIRESTORE_PROJECT_ID` is configured, pre-seeded `MemoryRepository` fallback otherwise). Client-side adaptive WebP/JPEG compression keeps persisted item photos `<= 550 KB` binary for Firestore's 1 MiB document limit.
+- **Google Cloud Run & Cloud Logging:** Stateless `output: 'standalone'` container listening on `0.0.0.0:${PORT:-8080}`, `/api/health` readiness endpoint (pinging Firestore when configured), and structured JSON logs (`severity`, `message`, `component`, `timestamp`). Secret Manager (`--set-secrets=GEMINI_API_KEY=gemini-api-key:latest`) is wired in `cloudbuild.yaml` and `deploy-cloudrun.ps1`.
 
 ---
 

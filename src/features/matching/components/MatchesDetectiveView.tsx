@@ -74,9 +74,9 @@ export function MatchesDetectiveView({
                 {/* Case Header Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-xs font-medium text-[#F4F4F5]">
+                    <h2 className="font-mono text-xs font-medium text-[#F4F4F5]">
                       {caseCode}
-                    </span>
+                    </h2>
                     <span className="text-[#8A8A93]" aria-hidden="true">
                       ·
                     </span>
@@ -133,9 +133,9 @@ export function MatchesDetectiveView({
                             className="h-14 w-14 shrink-0 rounded-lg border border-white/[0.08] bg-[#161619] object-cover"
                           />
                           <div className="min-w-0">
-                            <h2 className="truncate text-sm font-medium text-[#F4F4F5]">
+                            <h3 className="truncate text-sm font-medium text-[#F4F4F5]">
                               {item.title}
-                            </h2>
+                            </h3>
                             <p className="mt-1 line-clamp-2 text-xs text-[#A1A1AA]">
                               {item.publicSummary}
                             </p>
