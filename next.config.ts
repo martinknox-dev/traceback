@@ -11,9 +11,15 @@ const securityHeaders = [
   },
 ];
 
+const isVercel = Boolean(process.env.VERCEL);
+
 const nextConfig: NextConfig = {
-  output: 'standalone',
-  outputFileTracingRoot: path.join(process.cwd()),
+  ...(isVercel
+    ? {}
+    : {
+        output: 'standalone' as const,
+        outputFileTracingRoot: path.join(process.cwd()),
+      }),
   poweredByHeader: false,
   images: {
     unoptimized: true,

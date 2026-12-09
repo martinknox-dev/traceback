@@ -3,7 +3,10 @@ import type { MatchRecord } from '@/features/matching/schemas';
 import type { NotificationRecord } from '@/features/notifications/schemas';
 import type { VerificationSessionRecord } from '@/features/verification/schemas';
 import { logEvent } from '@/server/services/logger';
-import { FirestoreRepository } from './firestoreAdapter';
+import {
+  FirestoreRepository,
+  parseServiceAccountFromEnv,
+} from './firestoreAdapter';
 import { MemoryRepository } from './memoryAdapter';
 
 export interface DataRepository {
@@ -43,18 +46,26 @@ const globalForRepo = globalThis as unknown as {
   __tracebackStorageMode?: 'firestore' | 'memory';
 };
 
-export function getStorageMode(): 'firestore' | 'memory' {
-  const projectId =
+function resolveFirestoreProjectId(): string | undefined {
+  const explicit =
     process.env.FIRESTORE_PROJECT_ID?.trim() ||
     process.env.GOOGLE_CLOUD_PROJECT?.trim();
-  return projectId ? 'firestore' : 'memory';
+  if (explicit) return explicit;
+
+  try {
+    return parseServiceAccountFromEnv()?.project_id?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getStorageMode(): 'firestore' | 'memory' {
+  return resolveFirestoreProjectId() ? 'firestore' : 'memory';
 }
 
 export function getRepository(): DataRepository {
   if (!globalForRepo.__tracebackRepo) {
-    const projectId =
-      process.env.FIRESTORE_PROJECT_ID?.trim() ||
-      process.env.GOOGLE_CLOUD_PROJECT?.trim();
+    const projectId = resolveFirestoreProjectId();
 
     if (projectId && process.env.NODE_ENV !== 'test') {
       logEvent('INFO', 'RepositoryFactory', 'Using Google Cloud Firestore', {

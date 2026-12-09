@@ -23,8 +23,16 @@ export interface ServiceAccountCredentials {
 export function parseServiceAccountFromEnv(
   rawValue = process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
 ): ServiceAccountCredentials | undefined {
-  const trimmed = rawValue?.trim();
+  let trimmed = rawValue?.trim();
   if (!trimmed) return undefined;
+
+  // Strip accidental wrapping quotes from env-var UI pastes
+  if (
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
 
   let jsonText = trimmed;
   if (!trimmed.startsWith('{')) {
