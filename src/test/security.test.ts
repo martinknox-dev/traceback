@@ -64,6 +64,11 @@ describe('Security & Anti-Fraud Guards', () => {
         aiRationale: 'Public rationale.',
         aiEngine: 'fallback',
         agentTrace: [],
+        recoveryHandoff: {
+          handoffCodeHash:
+            'a'.repeat(64),
+          pickupDesk: 'Main Gate 24/7 Security Desk',
+        },
         createdAt: lost.createdAt,
         updatedAt: lost.updatedAt,
       },
@@ -71,10 +76,15 @@ describe('Security & Anti-Fraud Guards', () => {
       found,
     );
 
+    expect(publicMatch.recoveryHandoff?.hasHandoffPass).toBe(true);
+    expect('handoffCodeHash' in (publicMatch.recoveryHandoff ?? {})).toBe(false);
+    expect('handoffCode' in (publicMatch.recoveryHandoff ?? {})).toBe(false);
+
     const serialized = JSON.stringify(publicMatch);
     expect(serialized).not.toContain('SECRET_RED_DOT_STICKER');
     expect(serialized).not.toContain('SERIAL_9941');
     expect(serialized).not.toContain('secret.finder@campus.edu');
+    expect(serialized).not.toContain('a'.repeat(64));
   });
 
   it('validates real PNG magic bytes and rejects spoofed or invalid uploads', () => {

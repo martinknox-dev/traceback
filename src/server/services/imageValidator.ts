@@ -1,4 +1,5 @@
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB for Gemini vision analysis
+export const MAX_PERSISTED_IMAGE_BYTES = 550 * 1024; // 550 KB binary (<= 750 KB base64) for Firestore 1 MiB doc safety
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   'image/jpeg',
@@ -63,10 +64,16 @@ function detectMimeFromMagicBytes(bytes: Uint8Array): AllowedImageMime | null {
   return null;
 }
 
-export function validateUploadedImageDataUrl(dataUrl: string): ValidatedImage {
-  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(
-    dataUrl.trim(),
-  );
+export type ImageValidationMode = 'analyze' | 'persist';
+
+export function validateUploadedImageDataUrl(
+  dataUrl: string,
+  mode: ImageValidationMode = 'analyze',
+): ValidatedImage {
+  const match =
+    /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
+      dataUrl.trim(),
+    );
   if (!match) {
     throw new ImageValidationError(
       'Invalid image format. Upload a JPEG, PNG, or WebP image.',
@@ -93,9 +100,12 @@ export function validateUploadedImageDataUrl(dataUrl: string): ValidatedImage {
     throw new ImageValidationError('Uploaded image is empty.');
   }
 
-  if (buffer.byteLength > MAX_IMAGE_BYTES) {
+  const maxBytes =
+    mode === 'persist' ? MAX_PERSISTED_IMAGE_BYTES : MAX_IMAGE_BYTES;
+  if (buffer.byteLength > maxBytes) {
+    const maxLabel = mode === 'persist' ? '550 KB' : '4 MB';
     throw new ImageValidationError(
-      `Image exceeds the 4 MB limit (${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB).`,
+      `Image exceeds the ${maxLabel} limit (${(buffer.byteLength / 1024).toFixed(0)} KB).`,
     );
   }
 

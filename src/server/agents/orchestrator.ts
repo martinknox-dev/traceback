@@ -5,7 +5,7 @@ import type {
   PublicItemDTO,
   VisionAnalysisResult,
 } from '@/features/items/schemas';
-import type { PublicMatchDTO } from '@/features/matching/schemas';
+import type { IssuedRecoveryPass, PublicMatchDTO } from '@/features/matching/schemas';
 import type { NotificationRecord } from '@/features/notifications/schemas';
 import type {
   CompleteRecoveryRequest,
@@ -41,6 +41,7 @@ import {
   createCompletionTraceStep,
   createScheduleTraceStep,
   issueRecoveryHandoffPass,
+  verifyHandoffCodeHash,
 } from './recoveryCoordinatorAgent';
 import {
   evaluateVerificationSubmission,
@@ -69,7 +70,7 @@ export async function analyzeItemIntake(req: AnalyzeImageRequest): Promise<{
 }> {
   let validatedImage: ValidatedImage | undefined;
   if (req.imageDataUrl) {
-    validatedImage = validateUploadedImageDataUrl(req.imageDataUrl);
+    validatedImage = validateUploadedImageDataUrl(req.imageDataUrl, 'analyze');
   }
 
   const result = await runIntakeVisionAgent({
@@ -93,7 +94,7 @@ export async function submitItemAndRunPipeline(
   const repo = getRepository();
   let validatedImage: ValidatedImage | undefined;
   if (req.imageDataUrl) {
-    validatedImage = validateUploadedImageDataUrl(req.imageDataUrl);
+    validatedImage = validateUploadedImageDataUrl(req.imageDataUrl, 'persist');
   }
 
   const intake = await runIntakeVisionAgent({
@@ -287,6 +288,7 @@ export async function submitOwnershipVerification(
 ): Promise<{
   session: PublicVerificationSessionDTO;
   match: PublicMatchDTO;
+  issuedPass?: IssuedRecoveryPass;
 }> {
   const repo = getRepository();
   const session = await repo.getVerificationSessionById(req.sessionId);
@@ -340,10 +342,12 @@ export async function submitOwnershipVerification(
   match.updatedAt = now;
 
   let notification: NotificationRecord;
+  let issuedPass: IssuedRecoveryPass | undefined;
   if (evaluation.verdict === 'VERIFIED') {
     const pass = issueRecoveryHandoffPass(match.id);
-    match.recoveryHandoff = pass.handoff;
+    match.recoveryHandoff = pass.persistedHandoff;
     match.agentTrace = [...match.agentTrace, pass.traceStep];
+    issuedPass = pass.issuedPass;
 
     lostItem.status = 'VERIFIED';
     lostItem.updatedAt = now;
@@ -355,7 +359,7 @@ export async function submitOwnershipVerification(
       type: 'VERIFICATION_PASSED',
       recipientRole: 'BOTH',
       title: `Ownership Verified (${evaluation.confidenceScore}%)`,
-      message: `Handoff pass ${pass.handoff.handoffCode} generated for "${foundItem.title}". Schedule pickup at a campus desk.`,
+      message: `One-time recovery pass issued for "${foundItem.title}". Schedule pickup at a campus desk.`,
       matchId: match.id,
       itemId: foundItem.id,
     });
@@ -382,6 +386,7 @@ export async function submitOwnershipVerification(
   return {
     session: toPublicVerificationSessionDTO(session),
     match: toPublicMatchDTO(match, lostItem, foundItem),
+    ...(issuedPass ? { issuedPass } : {}),
   };
 }
 
@@ -433,7 +438,7 @@ export async function scheduleItemRecovery(
     type: 'HANDOFF_SCHEDULED',
     recipientRole: 'BOTH',
     title: 'Campus Pickup Scheduled',
-    message: `"${foundItem.title}" pickup scheduled at ${req.pickupDesk} (${req.pickupTime}). Present code ${match.recoveryHandoff.handoffCode}.`,
+    message: `"${foundItem.title}" pickup scheduled at ${req.pickupDesk} (${req.pickupTime}). Present your one-time recovery pass at the desk.`,
     matchId: match.id,
     itemId: foundItem.id,
   });
@@ -463,10 +468,7 @@ export async function completeItemRecovery(
     throw new ConflictError('No recovery handoff pass exists for this match.');
   }
 
-  if (
-    match.recoveryHandoff.handoffCode.toUpperCase() !==
-    req.handoffCode.trim().toUpperCase()
-  ) {
+  if (!verifyHandoffCodeHash(req.handoffCode, match.recoveryHandoff.handoffCodeHash)) {
     throw new BadRequestError(
       'Handoff code does not match the issued Recovery Pass.',
     );
@@ -489,10 +491,7 @@ export async function completeItemRecovery(
   };
   match.agentTrace = [
     ...match.agentTrace,
-    createCompletionTraceStep(
-      match.recoveryHandoff.handoffCode,
-      req.verifiedByStaff,
-    ),
+    createCompletionTraceStep(req.verifiedByStaff),
   ];
   match.updatedAt = now;
 

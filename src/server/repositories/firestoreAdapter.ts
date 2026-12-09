@@ -19,7 +19,7 @@ export class FirestoreRepository implements DataRepository {
   private seededCheckPromise: Promise<void> | null = null;
 
   constructor(projectId: string) {
-    this.db = new Firestore({ projectId });
+    this.db = new Firestore({ projectId, ignoreUndefinedProperties: true });
   }
 
   private async ensureSeeded(): Promise<void> {

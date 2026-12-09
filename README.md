@@ -56,6 +56,17 @@ pnpm run build
 
 ---
 
+### Judge Walkthrough (Seeded Flagship Demo Case)
+To test the end-to-end anti-fraud verification and one-time QR handoff flow without inspecting server data:
+1. Click **Run Guided Demo** on the Overview screen (or open `CASE-01` — *Matte Black Wireless Earbuds Case* in **Recovery Desk**).
+2. Click **Start Ownership Check** and provide the owner's private distinguishing clues:
+   - *Red dot sticker inside the top lid*
+   - *Diagonal scratch/scuff near the USB-C port*
+   - *Medium-blue silicone tip on the right earbud*
+3. Once verified (`>= 75%`), copy/save the **one-time handoff code** (`TB-XXXX-XX`) displayed on the Recovery Pass, schedule a campus pickup desk/window, and enter the code in **Claimant Handoff Code** to close the case.
+
+---
+
 ## Deploying to Google Cloud Run
 
 Using PowerShell (`deploy-cloudrun.ps1`):

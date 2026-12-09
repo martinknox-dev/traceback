@@ -26,14 +26,27 @@ export const MatchVerificationSummarySchema = z.object({
 });
 
 export const RecoveryHandoffSchema = z.object({
-  handoffCode: z.string().min(4),
-  qrPayload: z.string().min(4),
-  qrSvg: z.string().min(10),
+  handoffCodeHash: z.string().length(64),
   pickupDesk: z.string().optional(),
   pickupTime: z.string().optional(),
   scheduledAt: z.string().datetime().optional(),
   recoveredAt: z.string().datetime().optional(),
   verifiedByStaff: z.string().optional(),
+});
+
+export const PublicRecoveryHandoffSchema = z.object({
+  hasHandoffPass: z.boolean(),
+  pickupDesk: z.string().optional(),
+  pickupTime: z.string().optional(),
+  scheduledAt: z.string().datetime().optional(),
+  recoveredAt: z.string().datetime().optional(),
+  verifiedByStaff: z.string().optional(),
+});
+
+export const IssuedRecoveryPassSchema = z.object({
+  handoffCode: z.string().min(4),
+  qrPayload: z.string().min(4),
+  qrSvg: z.string().min(10),
 });
 
 export const MatchRecordSchema = z.object({
@@ -52,7 +65,10 @@ export const MatchRecordSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
-export const PublicMatchDTOSchema = MatchRecordSchema.extend({
+export const PublicMatchDTOSchema = MatchRecordSchema.omit({
+  recoveryHandoff: true,
+}).extend({
+  recoveryHandoff: PublicRecoveryHandoffSchema.optional(),
   lostItem: PublicItemDTOSchema,
   foundItem: PublicItemDTOSchema,
 });
@@ -61,5 +77,7 @@ export type ScoreBreakdown = z.infer<typeof ScoreBreakdownSchema>;
 export type MatchRationaleLLMOutput = z.infer<typeof MatchRationaleLLMOutputSchema>;
 export type MatchVerificationSummary = z.infer<typeof MatchVerificationSummarySchema>;
 export type RecoveryHandoff = z.infer<typeof RecoveryHandoffSchema>;
+export type PublicRecoveryHandoff = z.infer<typeof PublicRecoveryHandoffSchema>;
+export type IssuedRecoveryPass = z.infer<typeof IssuedRecoveryPassSchema>;
 export type MatchRecord = z.infer<typeof MatchRecordSchema>;
 export type PublicMatchDTO = z.infer<typeof PublicMatchDTOSchema>;

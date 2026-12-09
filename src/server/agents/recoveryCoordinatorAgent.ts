@@ -1,8 +1,31 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { AgentTraceStep, ItemRecord } from '@/features/items/schemas';
-import type { MatchRecord, RecoveryHandoff } from '@/features/matching/schemas';
+import type {
+  IssuedRecoveryPass,
+  MatchRecord,
+  RecoveryHandoff,
+} from '@/features/matching/schemas';
 import type { NotificationRecord } from '@/features/notifications/schemas';
 import { buildQrSvgString } from '@/lib/qrSvg';
 import { generateHandoffCode } from '@/lib/utils';
+
+export function hashHandoffCode(code: string): string {
+  const normalized = code.trim().toUpperCase();
+  return createHash('sha256').update(normalized).digest('hex');
+}
+
+export function verifyHandoffCodeHash(
+  submittedCode: string,
+  expectedHashHex: string,
+): boolean {
+  const submittedHash = hashHandoffCode(submittedCode);
+  const a = Buffer.from(submittedHash, 'hex');
+  const b = Buffer.from(expectedHashHex, 'hex');
+  if (a.length !== b.length || a.length === 0) {
+    return false;
+  }
+  return timingSafeEqual(a, b);
+}
 
 export function buildNotification(params: {
   type: NotificationRecord['type'];
@@ -18,15 +41,16 @@ export function buildNotification(params: {
     recipientRole: params.recipientRole,
     title: params.title,
     message: params.message,
-    matchId: params.matchId,
-    itemId: params.itemId,
+    ...(params.matchId !== undefined ? { matchId: params.matchId } : {}),
+    ...(params.itemId !== undefined ? { itemId: params.itemId } : {}),
     read: false,
     createdAt: new Date().toISOString(),
   };
 }
 
 export function issueRecoveryHandoffPass(matchId: string): {
-  handoff: RecoveryHandoff;
+  persistedHandoff: RecoveryHandoff;
+  issuedPass: IssuedRecoveryPass;
   traceStep: AgentTraceStep;
 } {
   const start = Date.now();
@@ -40,7 +64,10 @@ export function issueRecoveryHandoffPass(matchId: string): {
   const qrSvg = buildQrSvgString(qrPayload);
 
   return {
-    handoff: {
+    persistedHandoff: {
+      handoffCodeHash: hashHandoffCode(handoffCode),
+    },
+    issuedPass: {
       handoffCode,
       qrPayload,
       qrSvg,
@@ -50,7 +77,8 @@ export function issueRecoveryHandoffPass(matchId: string): {
       action: 'Issue cryptographic recovery handoff pass & QR',
       status: 'COMPLETED',
       durationMs: Math.max(1, Date.now() - start),
-      summary: `Generated one-time handoff code ${handoffCode} and scannable SVG QR pass.`,
+      summary:
+        'Issued one-time SHA-256 hashed recovery pass and scannable SVG QR ticket.',
       timestamp: new Date().toISOString(),
     },
   };
@@ -88,7 +116,6 @@ export function createScheduleTraceStep(
 }
 
 export function createCompletionTraceStep(
-  handoffCode: string,
   verifiedByStaff: string,
 ): AgentTraceStep {
   return {
@@ -96,7 +123,7 @@ export function createCompletionTraceStep(
     action: 'Verify handoff code & close recovery lifecycle',
     status: 'COMPLETED',
     durationMs: 5,
-    summary: `Code ${handoffCode} confirmed by ${verifiedByStaff}. Item marked RECOVERED.`,
+    summary: `One-time handoff pass confirmed by ${verifiedByStaff}. Item marked RECOVERED.`,
     timestamp: new Date().toISOString(),
   };
 }

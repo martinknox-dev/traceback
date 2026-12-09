@@ -4,7 +4,25 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
+const MAX_BUCKETS = 2000;
 const buckets = new Map<string, number[]>();
+
+function pruneRateLimiterBuckets(windowMs: number, now: number): void {
+  const windowStart = now - windowMs;
+  for (const [entryKey, timestamps] of buckets.entries()) {
+    const active = timestamps.filter((ts) => ts > windowStart);
+    if (active.length === 0) {
+      buckets.delete(entryKey);
+    } else if (active.length !== timestamps.length) {
+      buckets.set(entryKey, active);
+    }
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    buckets.delete(oldestKey);
+  }
+}
 
 export function checkRateLimit(
   key: string,
@@ -13,7 +31,8 @@ export function checkRateLimit(
   now = Date.now(),
 ): RateLimitResult {
   const windowStart = now - windowMs;
-  const timestamps = (buckets.get(key) ?? []).filter((ts) => ts > windowStart);
+  const existing = buckets.get(key);
+  const timestamps = (existing ?? []).filter((ts) => ts > windowStart);
 
   if (timestamps.length >= limit) {
     const oldest = timestamps[0] ?? now;
@@ -25,7 +44,12 @@ export function checkRateLimit(
     };
   }
 
+  if (!existing && buckets.size >= MAX_BUCKETS) {
+    pruneRateLimiterBuckets(windowMs, now);
+  }
+
   timestamps.push(now);
+  buckets.delete(key);
   buckets.set(key, timestamps);
 
   return {
@@ -39,11 +63,19 @@ export function resetRateLimiter(): void {
   buckets.clear();
 }
 
+/**
+ * Extracts client IP securely behind Google Cloud Run's Google Front End,
+ * which appends the true client IP as the rightmost entry in X-Forwarded-For.
+ */
 export function getClientIdentifier(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost;
   }
-  return headers.get('x-real-ip')?.trim() || 'local-client';
+  return headers.get('x-real-ip')?.trim() || 'unknown';
 }

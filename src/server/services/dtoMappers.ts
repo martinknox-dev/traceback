@@ -28,8 +28,31 @@ export function toPublicMatchDTO(
   lostItem: ItemRecord,
   foundItem: ItemRecord,
 ): PublicMatchDTO {
+  const { recoveryHandoff, ...safeMatchFields } = match;
   return {
-    ...match,
+    ...safeMatchFields,
+    ...(recoveryHandoff
+      ? {
+          recoveryHandoff: {
+            hasHandoffPass: true,
+            ...(recoveryHandoff.pickupDesk !== undefined
+              ? { pickupDesk: recoveryHandoff.pickupDesk }
+              : {}),
+            ...(recoveryHandoff.pickupTime !== undefined
+              ? { pickupTime: recoveryHandoff.pickupTime }
+              : {}),
+            ...(recoveryHandoff.scheduledAt !== undefined
+              ? { scheduledAt: recoveryHandoff.scheduledAt }
+              : {}),
+            ...(recoveryHandoff.recoveredAt !== undefined
+              ? { recoveredAt: recoveryHandoff.recoveredAt }
+              : {}),
+            ...(recoveryHandoff.verifiedByStaff !== undefined
+              ? { verifiedByStaff: recoveryHandoff.verifiedByStaff }
+              : {}),
+          },
+        }
+      : {}),
     lostItem: toPublicItemDTO(lostItem),
     foundItem: toPublicItemDTO(foundItem),
   };

@@ -140,10 +140,23 @@ describe('API Route Integration Lifecycle', () => {
     expect(passRes.status).toBe(200);
     const passData = (await passRes.json()) as {
       session: { evaluation: { verdict: string; confidenceScore: number } };
-      match: { recoveryHandoff: { handoffCode: string } };
+      match: { recoveryHandoff: { hasHandoffPass: boolean } };
+      issuedPass: { handoffCode: string; qrPayload: string; qrSvg: string };
     };
     expect(passData.session.evaluation.verdict).toBe('VERIFIED');
-    const code = passData.match.recoveryHandoff.handoffCode;
+    expect(passData.match.recoveryHandoff.hasHandoffPass).toBe(true);
+    expect('handoffCode' in passData.match.recoveryHandoff).toBe(false);
+    expect('handoffCodeHash' in passData.match.recoveryHandoff).toBe(false);
+    const code = passData.issuedPass.handoffCode;
+
+    // 5b. Public GET /api/matches and GET /api/notifications must NOT leak handoffCode
+    const publicMatchesAfterPass = await (
+      await getMatches(new Request('http://localhost/api/matches'))
+    ).text();
+    expect(publicMatchesAfterPass).not.toContain(code);
+    expect(publicMatchesAfterPass).not.toContain('handoffCodeHash');
+    const publicNotifsAfterPass = await (await getNotifications()).text();
+    expect(publicNotifsAfterPass).not.toContain(code);
 
     // 6. Schedule & complete recovery
     const schedRes = await scheduleRecovery(

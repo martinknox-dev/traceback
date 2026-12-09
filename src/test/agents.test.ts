@@ -71,8 +71,10 @@ describe('Multi-Agent Pipeline & Orchestrator', () => {
     });
 
     expect(submitted.session.evaluation?.verdict).toBe('VERIFIED');
-    expect(submitted.match.recoveryHandoff?.handoffCode).toMatch(/^TB-\d{4}-[A-Z0-9]{2}$/);
-    expect(submitted.match.recoveryHandoff?.qrSvg).toContain('<svg');
+    expect(submitted.issuedPass?.handoffCode).toMatch(/^TB-\d{4}-[A-Z0-9]{2}$/);
+    expect(submitted.issuedPass?.qrSvg).toContain('<svg');
+    expect(submitted.match.recoveryHandoff?.hasHandoffPass).toBe(true);
+    expect('handoffCode' in (submitted.match.recoveryHandoff ?? {})).toBe(false);
 
     const scheduled = await scheduleItemRecovery({
       matchId: match.id,
@@ -83,7 +85,7 @@ describe('Multi-Agent Pipeline & Orchestrator', () => {
 
     const completed = await completeItemRecovery({
       matchId: match.id,
-      handoffCode: scheduled.recoveryHandoff!.handoffCode,
+      handoffCode: submitted.issuedPass!.handoffCode,
       verifiedByStaff: 'Officer Patel',
     });
     expect(completed.status).toBe('RECOVERED');

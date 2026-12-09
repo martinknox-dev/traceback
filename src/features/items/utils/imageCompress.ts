@@ -1,11 +1,21 @@
+const MAX_PERSISTED_BINARY_BYTES = 550 * 1024;
+
+function estimateBase64BinaryBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - padding);
+}
+
 /**
- * Resizes and compresses an uploaded image file in the browser (max 1024px, JPEG/WebP)
- * to keep API payloads and Gemini multimodal token usage minimal.
+ * Resizes and compresses an uploaded image file in the browser (max 1024px, WebP/JPEG)
+ * with adaptive quality stepping so persisted uploads remain <= 550 KB binary
+ * (safe for Cloud Firestore's 1 MiB document size limit and Gemini token efficiency).
  */
 export async function compressImageFile(
   file: File,
   maxDimension = 1024,
-  quality = 0.84,
+  initialQuality = 0.84,
 ): Promise<{ dataUrl: string; byteLength: number }> {
   const allowed = ['image/jpeg', 'image/png', 'image/webp'];
   if (!allowed.includes(file.type)) {
@@ -31,22 +41,46 @@ export async function compressImageFile(
     el.src = rawDataUrl;
   });
 
-  const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
-  const targetW = Math.max(1, Math.round(img.width * scale));
-  const targetH = Math.max(1, Math.round(img.height * scale));
+  const dimensionSteps = [maxDimension, Math.min(maxDimension, 768), 512];
+  const qualitySteps = [initialQuality, 0.7, 0.55, 0.42];
 
-  const canvas = document.createElement('canvas');
-  canvas.width = targetW;
-  canvas.height = targetH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return { dataUrl: rawDataUrl, byteLength: file.size };
+  let bestDataUrl = rawDataUrl;
+  let bestBytes = estimateBase64BinaryBytes(rawDataUrl);
+
+  for (const dim of dimensionSteps) {
+    const scale = Math.min(1, dim / Math.max(img.width, img.height));
+    const targetW = Math.max(1, Math.round(img.width * scale));
+    const targetH = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { dataUrl: rawDataUrl, byteLength: file.size };
+    }
+
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    // Prefer WebP if supported by browser canvas; otherwise fall back to JPEG (never PNG for persisted blobs)
+    const webpProbe = canvas.toDataURL('image/webp', initialQuality);
+    const outputMime = webpProbe.startsWith('data:image/webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+
+    for (const q of qualitySteps) {
+      const candidate =
+        outputMime === 'image/webp' && q === initialQuality
+          ? webpProbe
+          : canvas.toDataURL(outputMime, q);
+      const bytes = estimateBase64BinaryBytes(candidate);
+      bestDataUrl = candidate;
+      bestBytes = bytes;
+      if (bytes <= MAX_PERSISTED_BINARY_BYTES) {
+        return { dataUrl: candidate, byteLength: bytes };
+      }
+    }
   }
 
-  ctx.drawImage(img, 0, 0, targetW, targetH);
-  const outputMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-  const compressed = canvas.toDataURL(outputMime, quality);
-  const approxBytes = Math.round((compressed.length * 3) / 4);
-
-  return { dataUrl: compressed, byteLength: approxBytes };
+  return { dataUrl: bestDataUrl, byteLength: bestBytes };
 }

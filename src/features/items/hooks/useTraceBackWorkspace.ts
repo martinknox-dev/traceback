@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { CreateItemRequest, PublicItemDTO } from '@/features/items/schemas';
-import type { PublicMatchDTO } from '@/features/matching/schemas';
+import type { IssuedRecoveryPass, PublicMatchDTO } from '@/features/matching/schemas';
 import type { NotificationRecord } from '@/features/notifications/schemas';
 import type {
   PublicVerificationSessionDTO,
@@ -123,7 +123,11 @@ export function useTraceBackWorkspace() {
     async (
       sessionId: string,
       answers: SubmitVerificationAnswer[],
-    ): Promise<PublicVerificationSessionDTO> => {
+    ): Promise<{
+      session: PublicVerificationSessionDTO;
+      match: PublicMatchDTO;
+      issuedPass?: IssuedRecoveryPass;
+    }> => {
       const res = await fetch('/api/verification/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -131,9 +135,11 @@ export function useTraceBackWorkspace() {
       });
       const data = (await res.json()) as {
         session?: PublicVerificationSessionDTO;
+        match?: PublicMatchDTO;
+        issuedPass?: IssuedRecoveryPass;
         error?: string;
       };
-      if (!res.ok || !data.session) {
+      if (!res.ok || !data.session || !data.match) {
         throw new Error(data.error || 'Failed to evaluate verification.');
       }
       await refreshAll();
@@ -148,7 +154,11 @@ export function useTraceBackWorkspace() {
       } else {
         toast.error(msg);
       }
-      return data.session;
+      return {
+        session: data.session,
+        match: data.match,
+        ...(data.issuedPass ? { issuedPass: data.issuedPass } : {}),
+      };
     },
     [refreshAll],
   );

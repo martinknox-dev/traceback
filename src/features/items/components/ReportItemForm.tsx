@@ -147,13 +147,16 @@ export function ReportItemForm({
     setFormError(null);
     setFieldErrors({});
 
+    const parsedOccurredMs = Date.parse(occurredAt);
     const payloadCandidate = {
       type,
       title,
       description,
       category,
       zoneId,
-      occurredAt: new Date(occurredAt).toISOString(),
+      occurredAt: !Number.isNaN(parsedOccurredMs)
+        ? new Date(parsedOccurredMs).toISOString()
+        : '',
       primaryColors: colorsInput
         .split(',')
         .map((c) => c.trim())

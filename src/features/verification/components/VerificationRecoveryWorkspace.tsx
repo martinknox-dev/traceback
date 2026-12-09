@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import type { PublicMatchDTO } from '@/features/matching/schemas';
+import type { IssuedRecoveryPass, PublicMatchDTO } from '@/features/matching/schemas';
 import type {
   PublicVerificationSessionDTO,
   SubmitVerificationAnswer,
@@ -39,7 +39,11 @@ interface VerificationRecoveryWorkspaceProps {
   onSubmitVerification: (
     sessionId: string,
     answers: SubmitVerificationAnswer[],
-  ) => Promise<PublicVerificationSessionDTO>;
+  ) => Promise<{
+    session: PublicVerificationSessionDTO;
+    match: PublicMatchDTO;
+    issuedPass?: IssuedRecoveryPass;
+  }>;
   onScheduleRecovery: (
     matchId: string,
     pickupDesk: string,
@@ -67,6 +71,9 @@ export function VerificationRecoveryWorkspace({
   const [session, setSession] = useState<PublicVerificationSessionDTO | null>(
     null,
   );
+  const [issuedPassesByMatch, setIssuedPassesByMatch] = useState<
+    Record<string, IssuedRecoveryPass>
+  >({});
   const [answersById, setAnswersById] = useState<Record<string, string>>({});
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -80,11 +87,15 @@ export function VerificationRecoveryWorkspace({
     'Today · 4:00 PM – 6:00 PM',
   );
   const [staffName, setStaffName] = useState<string>('Campus Security Steward');
+  const [handoffCodeInput, setHandoffCodeInput] = useState<string>('');
+  const [handoffCodeError, setHandoffCodeError] = useState<string | null>(null);
 
   useEffect(() => {
     setSession(null);
     setAnswersById({});
     setErrorMsg(null);
+    setHandoffCodeInput('');
+    setHandoffCodeError(null);
   }, [activeMatch?.id]);
 
   if (!activeMatch) {
@@ -143,8 +154,15 @@ export function VerificationRecoveryWorkspace({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const updated = await onSubmitVerification(session.id, payload);
-      setSession(updated);
+      const result = await onSubmitVerification(session.id, payload);
+      setSession(result.session);
+      if (result.issuedPass && activeMatch) {
+        const pass = result.issuedPass;
+        setIssuedPassesByMatch((prev) => ({
+          ...prev,
+          [activeMatch.id]: pass,
+        }));
+      }
     } catch (error) {
       const msg = getErrorMessage(error);
       setErrorMsg(msg);
@@ -170,24 +188,55 @@ export function VerificationRecoveryWorkspace({
     }
   }
 
+  function handleRequestHandover() {
+    const trimmed = handoffCodeInput.trim();
+    if (trimmed.length < 4) {
+      setHandoffCodeError(
+        'Enter the claimant handoff code (e.g. TB-1234-AB) before confirming.',
+      );
+      return;
+    }
+    setHandoffCodeError(null);
+    setConfirmOpen(true);
+  }
+
   async function handleConfirmHandover() {
     if (!activeMatch?.recoveryHandoff) return;
+    const trimmed = handoffCodeInput.trim();
+    if (trimmed.length < 4) {
+      setHandoffCodeError(
+        'Enter the claimant handoff code (e.g. TB-1234-AB) before confirming.',
+      );
+      setConfirmOpen(false);
+      return;
+    }
     setCompleting(true);
     try {
       await onCompleteRecovery(
         activeMatch.id,
-        activeMatch.recoveryHandoff.handoffCode,
+        trimmed,
         staffName.trim() || 'Campus Security Steward',
       );
       setConfirmOpen(false);
+      setHandoffCodeInput('');
+      setHandoffCodeError(null);
+      setIssuedPassesByMatch((prev) => {
+        const next = { ...prev };
+        delete next[activeMatch.id];
+        return next;
+      });
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      const msg = getErrorMessage(error);
+      setHandoffCodeError(msg);
+      setConfirmOpen(false);
+      toast.error(msg);
     } finally {
       setCompleting(false);
     }
   }
 
   const handoff = activeMatch.recoveryHandoff;
+  const issuedPass = issuedPassesByMatch[activeMatch.id] ?? null;
   const verificationSummary = activeMatch.verificationSummary;
 
   return (
@@ -300,14 +349,6 @@ export function VerificationRecoveryWorkspace({
                 <p className="text-sm text-[#A1A1AA]">
                   Generate non-leading challenge questions derived from the found item&apos;s private desk notes.
                 </p>
-                {activeMatch.id === 'match-demo-earbuds' ? (
-                  <p className="rounded-lg border border-white/[0.08] bg-[#18181B] p-3 text-xs text-[#A1A1AA]">
-                    <span className="font-mono text-[#F4F4F5]">DEMO HINT:</span>{' '}
-                    Mention the <strong className="text-[#F4F4F5]">red dot sticker inside the lid</strong>,{' '}
-                    <strong className="text-[#F4F4F5]">diagonal scratch near the USB-C port</strong>, and{' '}
-                    <strong className="text-[#F4F4F5]">medium-blue tip on the right earbud</strong>.
-                  </p>
-                ) : null}
                 <Button
                   onClick={() => void handleGenerateQuestions()}
                   disabled={starting}
@@ -405,22 +446,36 @@ export function VerificationRecoveryWorkspace({
               </div>
             ) : (
               <div>
-                {/* Ticket Upper Stub: Code + QR */}
-                <div className="flex flex-col items-center px-6 py-6 text-center">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#34D399]">
-                    Verified Claim Pass
-                  </span>
-                  <p className="mt-1.5 font-mono text-2xl font-medium tracking-[0.12em] text-[#F4F4F5]">
-                    {handoff.handoffCode}
-                  </p>
-                  <div className="mt-4 rounded-lg border border-white/[0.12] bg-[#F4F4F5] p-2.5">
-                    <img
-                      src={`data:image/svg+xml;utf8,${encodeURIComponent(handoff.qrSvg)}`}
-                      alt={`Scannable QR pass for handoff code ${handoff.handoffCode}`}
-                      className="h-36 w-36"
-                    />
+                {/* Ticket Upper Stub: One-time Code + QR or Sealed Pass Notice */}
+                {issuedPass ? (
+                  <div className="flex flex-col items-center px-6 py-6 text-center">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#34D399]">
+                      One-Time Verified Claim Pass
+                    </span>
+                    <p className="mt-1.5 font-mono text-2xl font-medium tracking-[0.12em] text-[#F4F4F5]">
+                      {issuedPass.handoffCode}
+                    </p>
+                    <div className="mt-4 rounded-lg border border-white/[0.12] bg-[#F4F4F5] p-2.5">
+                      <img
+                        src={`data:image/svg+xml;utf8,${encodeURIComponent(issuedPass.qrSvg)}`}
+                        alt={`Scannable QR pass for handoff code ${issuedPass.handoffCode}`}
+                        className="h-36 w-36"
+                      />
+                    </div>
+                    <p className="mt-3 rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#F59E0B]">
+                      Save or screenshot this one-time handoff code now. For anti-fraud security, it is stored as a cryptographic hash and cannot be retrieved again after closing.
+                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex flex-col items-center px-6 py-6 text-center">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#34D399]">
+                      Claim Pass Active (Sealed)
+                    </span>
+                    <p className="mt-2 text-xs text-[#A1A1AA]">
+                      A one-time handoff code was issued directly to the verified claimant and is protected on the server as a SHA-256 hash. Enter the claimant&apos;s presented code below at pickup.
+                    </p>
+                  </div>
+                )}
 
                 {/* Perforated Ticket Divider with Notches */}
                 <div className="relative flex items-center">
@@ -508,21 +563,55 @@ export function VerificationRecoveryWorkspace({
                   ) : null}
 
                   {activeMatch.status !== 'RECOVERED' ? (
-                    <div className="space-y-2.5 border-t border-white/[0.08] pt-4">
-                      <label
-                        htmlFor="staff-steward-input"
-                        className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
-                      >
-                        Receiving Staff Name
-                      </label>
-                      <Input
-                        id="staff-steward-input"
-                        value={staffName}
-                        onChange={(e) => setStaffName(e.target.value)}
-                      />
+                    <div className="space-y-3 border-t border-white/[0.08] pt-4">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="handoff-code-input"
+                          className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+                        >
+                          Claimant Handoff Code
+                        </label>
+                        <Input
+                          id="handoff-code-input"
+                          value={handoffCodeInput}
+                          onChange={(e) => {
+                            setHandoffCodeInput(e.target.value);
+                            if (handoffCodeError) setHandoffCodeError(null);
+                          }}
+                          placeholder="e.g. TB-4821-XK"
+                          aria-invalid={Boolean(handoffCodeError)}
+                          aria-describedby={
+                            handoffCodeError ? 'handoff-code-error' : undefined
+                          }
+                        />
+                        {handoffCodeError ? (
+                          <p
+                            id="handoff-code-error"
+                            role="alert"
+                            className="text-xs text-[#F87171]"
+                          >
+                            {handoffCodeError}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="staff-steward-input"
+                          className="block font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8A93]"
+                        >
+                          Receiving Staff Name
+                        </label>
+                        <Input
+                          id="staff-steward-input"
+                          value={staffName}
+                          onChange={(e) => setStaffName(e.target.value)}
+                        />
+                      </div>
+
                       <Button
                         className="w-full"
-                        onClick={() => setConfirmOpen(true)}
+                        onClick={handleRequestHandover}
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Confirm Recovery
@@ -553,7 +642,7 @@ export function VerificationRecoveryWorkspace({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Confirm Item Recovery"
-        description={`Confirm that claim pass ${handoff?.handoffCode ?? ''} was verified at the desk and close this case.`}
+        description={`Verify claimant handoff code ${handoffCodeInput.trim().toUpperCase()} at the desk and close this recovery case.`}
         confirmLabel="Confirm Recovery"
         onConfirm={() => void handleConfirmHandover()}
         loading={completing}
