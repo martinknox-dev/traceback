@@ -52,6 +52,7 @@ export class FirestoreRepository implements DataRepository {
             logEvent('INFO', 'FirestoreRepository', 'Seeded initial demo dataset');
           }
         } catch (error) {
+          this.seededCheckPromise = null;
           logEvent('WARNING', 'FirestoreRepository', 'Seed check skipped', {
             error: error instanceof Error ? error.message : String(error),
           });
@@ -101,6 +102,25 @@ export class FirestoreRepository implements DataRepository {
     return match;
   }
 
+  async runMatchTransaction<T>(
+    matchId: string,
+    fn: (
+      current: MatchRecord | null,
+    ) => Promise<{ matchToSave?: MatchRecord; result: T }>,
+  ): Promise<T> {
+    await this.ensureSeeded();
+    const matchRef = this.db.collection(COLLECTIONS.matches).doc(matchId);
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(matchRef);
+      const current = snap.exists ? (snap.data() as MatchRecord) : null;
+      const { matchToSave, result } = await fn(current);
+      if (matchToSave) {
+        tx.set(matchRef, matchToSave);
+      }
+      return result;
+    });
+  }
+
   async getVerificationSessionById(
     id: string,
   ): Promise<VerificationSessionRecord | null> {
@@ -109,6 +129,20 @@ export class FirestoreRepository implements DataRepository {
       .doc(id)
       .get();
     return doc.exists ? (doc.data() as VerificationSessionRecord) : null;
+  }
+
+  async getOpenVerificationSessionByMatchId(
+    matchId: string,
+  ): Promise<VerificationSessionRecord | null> {
+    const snap = await this.db
+      .collection(COLLECTIONS.verifications)
+      .where('matchId', '==', matchId)
+      .get();
+    const openSessions = snap.docs
+      .map((d) => d.data() as VerificationSessionRecord)
+      .filter((s) => !s.evaluation)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return openSessions[0] ?? null;
   }
 
   async saveVerificationSession(
@@ -156,5 +190,17 @@ export class FirestoreRepository implements DataRepository {
     }
     await batch.commit();
     return targets.length;
+  }
+
+  async ping(): Promise<boolean> {
+    try {
+      await this.db.collection(COLLECTIONS.items).limit(1).get();
+      return true;
+    } catch (error) {
+      logEvent('ERROR', 'FirestoreRepository', 'Firestore health ping failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
   }
 }

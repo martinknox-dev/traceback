@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
-import { CreateItemRequestSchema } from '@/features/items/schemas';
+import {
+  CreateItemRequestSchema,
+  ListItemsQuerySchema,
+} from '@/features/items/schemas';
 import {
   listPublicItems,
   submitItemAndRunPipeline,
@@ -7,6 +10,8 @@ import {
 import {
   enforceRateLimit,
   handleApiError,
+  parseJsonBody,
+  UPLOAD_MAX_JSON_BYTES,
 } from '@/server/services/apiHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -14,15 +19,17 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<NextResponse> {
   try {
     const { searchParams } = new URL(request.url);
-    const typeFilter = searchParams.get('type');
-    const zoneFilter = searchParams.get('zoneId');
+    const query = ListItemsQuerySchema.parse({
+      type: searchParams.get('type') || undefined,
+      zoneId: searchParams.get('zoneId') || undefined,
+    });
 
     let items = await listPublicItems();
-    if (typeFilter === 'LOST' || typeFilter === 'FOUND') {
-      items = items.filter((item) => item.type === typeFilter);
+    if (query.type) {
+      items = items.filter((item) => item.type === query.type);
     }
-    if (zoneFilter && zoneFilter !== 'ALL') {
-      items = items.filter((item) => item.zoneId === zoneFilter);
+    if (query.zoneId && query.zoneId !== 'ALL') {
+      items = items.filter((item) => item.zoneId === query.zoneId);
     }
 
     return NextResponse.json({ items });
@@ -36,7 +43,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   try {
-    const body: unknown = await request.json();
+    const body = await parseJsonBody(request, UPLOAD_MAX_JSON_BYTES);
     const parsed = CreateItemRequestSchema.parse(body);
     const result = await submitItemAndRunPipeline(parsed);
     return NextResponse.json(result, { status: 201 });

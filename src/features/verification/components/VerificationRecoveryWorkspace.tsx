@@ -26,7 +26,9 @@ import type { IssuedRecoveryPass, PublicMatchDTO } from '@/features/matching/sch
 import type {
   PublicVerificationSessionDTO,
   SubmitVerificationAnswer,
+  VerificationQuestion,
 } from '@/features/verification/schemas';
+import { apiRequest } from '@/lib/apiClient';
 import { PICKUP_DESKS } from '@/lib/campusZones';
 import { formatDateTime } from '@/lib/dateUtils';
 import { getErrorMessage } from '@/lib/utils';
@@ -90,13 +92,71 @@ export function VerificationRecoveryWorkspace({
   const [handoffCodeInput, setHandoffCodeInput] = useState<string>('');
   const [handoffCodeError, setHandoffCodeError] = useState<string | null>(null);
 
+  const currentMatchId = activeMatch?.id;
+  const currentMatchStatus = activeMatch?.status;
+  const currentLostItemId = activeMatch?.lostItemId;
+  const currentFoundItemId = activeMatch?.foundItemId;
+  const currentAiEngine = activeMatch?.aiEngine ?? 'fallback';
+
   useEffect(() => {
-    setSession(null);
-    setAnswersById({});
+    setSession((prev) => (prev?.matchId === currentMatchId ? prev : null));
     setErrorMsg(null);
     setHandoffCodeInput('');
     setHandoffCodeError(null);
-  }, [activeMatch?.id]);
+
+    if (!currentMatchId || currentMatchStatus !== 'VERIFYING') return;
+
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await apiRequest<{
+          session: {
+            sessionId: string;
+            matchId: string;
+            questions: VerificationQuestion[];
+            status: string;
+            createdAt: string;
+          } | null;
+        }>(`/api/verification?matchId=${encodeURIComponent(currentMatchId)}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || !res.session) return;
+        const active = res.session;
+        setSession((prev) => {
+          if (prev && prev.id === active.sessionId) return prev;
+          return {
+            id: active.sessionId,
+            matchId: active.matchId,
+            foundItemId: currentFoundItemId ?? '',
+            lostItemId: currentLostItemId ?? '',
+            claimantLabel: 'Campus Claimant',
+            questions: active.questions,
+            aiEngine: currentAiEngine,
+            createdAt: active.createdAt,
+            updatedAt: active.createdAt,
+          };
+        });
+        setAnswersById((prev) => {
+          const next = { ...prev };
+          for (const q of active.questions) {
+            if (next[q.id] === undefined) next[q.id] = '';
+          }
+          return next;
+        });
+      } catch {
+        // Non-blocking: user can start a fresh verification session if resume fails
+      }
+    })();
+
+    return () => controller.abort();
+  }, [
+    currentMatchId,
+    currentMatchStatus,
+    currentFoundItemId,
+    currentLostItemId,
+    currentAiEngine,
+  ]);
 
   if (!activeMatch) {
     return (

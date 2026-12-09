@@ -10,6 +10,7 @@ export class MemoryRepository implements DataRepository {
   private matches = new Map<string, MatchRecord>();
   private verifications = new Map<string, VerificationSessionRecord>();
   private notifications = new Map<string, NotificationRecord>();
+  private matchLocks = new Map<string, Promise<void>>();
 
   constructor(seed = true) {
     if (seed) {
@@ -66,11 +67,51 @@ export class MemoryRepository implements DataRepository {
     return structuredClone(match);
   }
 
+  async runMatchTransaction<T>(
+    matchId: string,
+    fn: (
+      current: MatchRecord | null,
+    ) => Promise<{ matchToSave?: MatchRecord; result: T }>,
+  ): Promise<T> {
+    const prevLock = this.matchLocks.get(matchId) ?? Promise.resolve();
+    let release!: () => void;
+    const nextLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.matchLocks.set(matchId, nextLock);
+    await prevLock;
+    try {
+      const current = this.matches.get(matchId);
+      const { matchToSave, result } = await fn(
+        current ? structuredClone(current) : null,
+      );
+      if (matchToSave) {
+        this.matches.set(matchId, structuredClone(matchToSave));
+      }
+      return result;
+    } finally {
+      release();
+      if (this.matchLocks.get(matchId) === nextLock) {
+        this.matchLocks.delete(matchId);
+      }
+    }
+  }
+
   async getVerificationSessionById(
     id: string,
   ): Promise<VerificationSessionRecord | null> {
     const found = this.verifications.get(id);
     return found ? structuredClone(found) : null;
+  }
+
+  async getOpenVerificationSessionByMatchId(
+    matchId: string,
+  ): Promise<VerificationSessionRecord | null> {
+    const openSessions = Array.from(this.verifications.values())
+      .filter((s) => s.matchId === matchId && !s.evaluation)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const latest = openSessions[0];
+    return latest ? structuredClone(latest) : null;
   }
 
   async saveVerificationSession(
@@ -104,5 +145,9 @@ export class MemoryRepository implements DataRepository {
       }
     }
     return updated;
+  }
+
+  async ping(): Promise<boolean> {
+    return true;
   }
 }

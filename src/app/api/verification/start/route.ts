@@ -4,6 +4,7 @@ import { startOwnershipVerification } from '@/server/agents/orchestrator';
 import {
   enforceRateLimit,
   handleApiError,
+  parseJsonBody,
 } from '@/server/services/apiHelpers';
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -11,7 +12,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   try {
-    const body: unknown = await request.json();
+    const body = await parseJsonBody(request);
     const parsed = StartVerificationRequestSchema.parse(body);
     const result = await startOwnershipVerification(parsed);
     return NextResponse.json(result, { status: 201 });

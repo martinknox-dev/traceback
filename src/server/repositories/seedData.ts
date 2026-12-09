@@ -66,15 +66,6 @@ const ITEM_SVGS = {
   wallet: svgToDataUri(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="40" y="36" width="80" height="50" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="92" y="53" width="28" height="16" rx="3" fill="#111113" stroke="#A1A1AA" stroke-width="1.5"/><circle cx="101" cy="61" r="2.2" fill="#F59E0B"/></svg>`,
   ),
-  calculator: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="54" y="20" width="52" height="80" rx="6" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><rect x="62" y="29" width="36" height="17" rx="2" fill="none" stroke="#34D399" stroke-width="1.5"/><circle cx="67" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="59" r="2.5" fill="#A1A1AA"/><circle cx="67" cy="72" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="72" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="72" r="2.5" fill="#F4F4F5"/><circle cx="67" cy="85" r="2.5" fill="#A1A1AA"/><circle cx="80" cy="85" r="2.5" fill="#A1A1AA"/><circle cx="93" cy="85" r="2.5" fill="#F4F4F5"/></svg>`,
-  ),
-  pouch: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="34" y="44" width="92" height="34" rx="7" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M40 53h80" stroke="#71717A" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="114" cy="53" r="3" fill="#F59E0B"/></svg>`,
-  ),
-  smartwatch: svgToDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#161619"/><rect x="68" y="18" width="24" height="20" rx="3" fill="none" stroke="#71717A" stroke-width="1.5"/><rect x="68" y="82" width="24" height="20" rx="3" fill="none" stroke="#71717A" stroke-width="1.5"/><rect x="58" y="38" width="44" height="44" rx="10" fill="none" stroke="#E4E4E7" stroke-width="1.5"/><path d="M80 51v10l7 4" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round"/></svg>`,
-  ),
 };
 
 export interface SeedBundle {
@@ -366,91 +357,7 @@ export function createSeedBundle(baseNowMs = Date.now()): SeedBundle {
         },
       ],
     },
-    {
-      id: 'item-found-calculator',
-      type: 'FOUND',
-      status: 'OPEN',
-      title: 'Graphing Scientific Calculator',
-      description:
-        'Found a dark grey scientific graphing calculator left under seat C14 in Campus Auditorium.',
-      publicSummary:
-        'Dark grey scientific graphing calculator found in Campus Auditorium.',
-      category: 'ELECTRONICS',
-      zoneId: 'auditorium',
-      occurredAt: hoursAgo(16),
-      createdAt: hoursAgo(15),
-      updatedAt: hoursAgo(15),
-      primaryColors: ['grey', 'black'],
-      brandOrModel: 'Casio fx-991EX',
-      semanticTags: ['calculator', 'scientific', 'casio', 'exam', 'math'],
-      hiddenAttributes: ['Yellow sticky note inside slide cover with physics formula'],
-      contactHint: 'auditorium.desk@campus.edu',
-      imageDataUrl: ITEM_SVGS.calculator,
-      aiEngine: 'fallback',
-      agentTrace: [
-        {
-          agentName: 'IntakeVisionAgent',
-          action: 'Extract visual & hidden clues',
-          status: 'COMPLETED',
-          durationMs: 27,
-          summary: 'Recorded slide cover note in protected clue storage.',
-          timestamp: hoursAgo(15),
-        },
-      ],
-    },
-    {
-      id: 'item-lost-pouch',
-      type: 'LOST',
-      status: 'OPEN',
-      title: 'Charcoal Mechanical Pencil Pouch',
-      description:
-        'Misplaced my charcoal canvas zipper pouch holding drafting pencils near Main Gate Security.',
-      publicSummary:
-        'Charcoal canvas zipper pencil pouch lost near Main Gate Security.',
-      category: 'STATIONERY',
-      zoneId: 'main-gate-security',
-      occurredAt: hoursAgo(11),
-      createdAt: hoursAgo(10.5),
-      updatedAt: hoursAgo(10.5),
-      primaryColors: ['grey', 'black'],
-      brandOrModel: 'Muji Canvas',
-      semanticTags: ['pencil-pouch', 'stationery', 'zipper', 'drafting', 'canvas'],
-      hiddenAttributes: ['0.5mm brass Pentel GraphGear pencil inside', 'Yellow zipper pull'],
-      contactHint: 'priya.s@campus.edu',
-      imageDataUrl: ITEM_SVGS.pouch,
-      aiEngine: 'fallback',
-      agentTrace: [
-        {
-          agentName: 'IntakeVisionAgent',
-          action: 'Extract attributes from lost report',
-          status: 'COMPLETED',
-          durationMs: 24,
-          summary: 'Classified as STATIONERY (Muji Canvas pouch).',
-          timestamp: hoursAgo(10.5),
-        },
-      ],
-    },
   ];
-
-  // Note: the prompt mentions 8 seeded items (4 Lost, 4 Found) — let's keep 8 crisp items!
-  // Let's keep 4 Lost (earbuds, idcard, charger, bottle) and 4 Found (earbuds, idcard, charger, wallet)
-  // or include calculator/smartwatch cleanly within 8 total:
-  // Lost (4): earbuds, idcard, bottle, pouch
-  // Found (4): earbuds, idcard, calculator, smartwatch (or charger pair + wallet + smartwatch)
-  // Keeping exact 8 items (4 Lost, 4 Found) matches the specification directly. Let's trim to 8 cleanly!
-  const eightItems: ItemRecord[] = [
-    items[0]!, // LOST 1: earbuds
-    items[1]!, // FOUND 1: earbuds
-    items[2]!, // LOST 2: idcard
-    items[3]!, // FOUND 2: idcard
-    items[4]!, // LOST 3: charger
-    items[5]!, // FOUND 3: charger
-    items[6]!, // LOST 4: bottle
-    items[7]!, // FOUND 4: wallet
-  ];
-  void ITEM_SVGS.calculator;
-  void ITEM_SVGS.pouch;
-  void ITEM_SVGS.smartwatch;
 
   const matches: MatchRecord[] = [
     {
@@ -594,5 +501,5 @@ export function createSeedBundle(baseNowMs = Date.now()): SeedBundle {
     },
   ];
 
-  return { items: eightItems, matches, notifications };
+  return { items, matches, notifications };
 }

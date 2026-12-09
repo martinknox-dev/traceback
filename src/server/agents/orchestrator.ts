@@ -24,6 +24,7 @@ import {
   toPublicMatchDTO,
   toPublicVerificationSessionDTO,
 } from '@/server/services/dtoMappers';
+import { AppError } from '@/server/services/errors';
 import {
   type ValidatedImage,
   validateUploadedImageDataUrl,
@@ -48,18 +49,16 @@ import {
   generateVerificationQuestions,
 } from './verificationAgent';
 
-export class NotFoundError extends Error {
-  public readonly statusCode = 404;
+export class NotFoundError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(404, message, 'NOT_FOUND');
     this.name = 'NotFoundError';
   }
 }
 
-export class BadRequestError extends Error {
-  public readonly statusCode = 400;
+export class BadRequestError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(400, message, 'BAD_REQUEST');
     this.name = 'BadRequestError';
   }
 }
@@ -160,17 +159,24 @@ export async function submitItemAndRunPipeline(
     newItem.status = 'MATCHED';
     newItem.agentTrace = [...newItem.agentTrace, matchingResult.traceStep];
     newItem.updatedAt = new Date().toISOString();
-    await repo.saveItem(newItem);
+
+    const writes: Promise<unknown>[] = [repo.saveItem(newItem)];
+    const updatedCounterpartIds = new Set<string>();
 
     for (const match of matchingResult.matches) {
-      await repo.saveMatch(match);
+      writes.push(repo.saveMatch(match));
       const counterpartId =
         newItem.type === 'LOST' ? match.foundItemId : match.lostItemId;
       const counterpart = itemById.get(counterpartId);
-      if (counterpart && counterpart.status === 'OPEN') {
+      if (
+        counterpart &&
+        counterpart.status === 'OPEN' &&
+        !updatedCounterpartIds.has(counterpart.id)
+      ) {
+        updatedCounterpartIds.add(counterpart.id);
         counterpart.status = 'MATCHED';
         counterpart.updatedAt = new Date().toISOString();
-        await repo.saveItem(counterpart);
+        writes.push(repo.saveItem(counterpart));
       }
     }
 
@@ -179,8 +185,10 @@ export async function submitItemAndRunPipeline(
       (id) => itemById.get(id),
     );
     for (const notif of notifs) {
-      await repo.saveNotification(notif);
+      writes.push(repo.saveNotification(notif));
     }
+
+    await Promise.all(writes);
   }
 
   logEvent('INFO', 'Orchestrator', 'Processed new item intake and matching', {
@@ -228,6 +236,34 @@ export async function listPublicMatches(): Promise<PublicMatchDTO[]> {
     .filter((m): m is PublicMatchDTO => m !== null);
 }
 
+export async function getActiveVerificationSession(matchId: string): Promise<{
+  sessionId: string;
+  matchId: string;
+  questions: PublicVerificationSessionDTO['questions'];
+  status: string;
+  createdAt: string;
+} | null> {
+  const repo = getRepository();
+  const match = await repo.getMatchById(matchId);
+  if (!match) {
+    throw new NotFoundError(`Match "${matchId}" not found.`);
+  }
+  if (match.status !== 'VERIFYING') {
+    return null;
+  }
+  const openSession = await repo.getOpenVerificationSessionByMatchId(matchId);
+  if (!openSession) {
+    return null;
+  }
+  return {
+    sessionId: openSession.id,
+    matchId: openSession.matchId,
+    questions: openSession.questions,
+    status: match.status,
+    createdAt: openSession.createdAt,
+  };
+}
+
 export async function startOwnershipVerification(
   req: StartVerificationRequest,
 ): Promise<{
@@ -235,16 +271,16 @@ export async function startOwnershipVerification(
   match: PublicMatchDTO;
 }> {
   const repo = getRepository();
-  const match = await repo.getMatchById(req.matchId);
-  if (!match) {
+  const initialMatch = await repo.getMatchById(req.matchId);
+  if (!initialMatch) {
     throw new NotFoundError(`Match "${req.matchId}" not found.`);
   }
 
-  assertValidStatusTransition(match.status, 'VERIFYING', 'Match');
+  assertValidStatusTransition(initialMatch.status, 'VERIFYING', 'Match');
 
   const [lostItem, foundItem] = await Promise.all([
-    repo.getItemById(match.lostItemId),
-    repo.getItemById(match.foundItemId),
+    repo.getItemById(initialMatch.lostItemId),
+    repo.getItemById(initialMatch.foundItemId),
   ]);
   if (!lostItem || !foundItem) {
     throw new NotFoundError('Associated lost or found item record is missing.');
@@ -258,7 +294,7 @@ export async function startOwnershipVerification(
   const now = new Date().toISOString();
   const session: VerificationSessionRecord = {
     id: `ver-${globalThis.crypto.randomUUID().slice(0, 8)}`,
-    matchId: match.id,
+    matchId: initialMatch.id,
     foundItemId: foundItem.id,
     lostItemId: lostItem.id,
     claimantLabel: req.claimantLabel,
@@ -268,18 +304,28 @@ export async function startOwnershipVerification(
     updatedAt: now,
   };
 
-  match.status = 'VERIFYING';
-  match.updatedAt = now;
-  match.agentTrace = [...match.agentTrace, traceStep];
+  const updatedMatch = await repo.runMatchTransaction(
+    req.matchId,
+    async (current) => {
+      if (!current) {
+        throw new NotFoundError(`Match "${req.matchId}" not found.`);
+      }
+      assertValidStatusTransition(current.status, 'VERIFYING', 'Match');
+      const nextMatch = {
+        ...current,
+        status: 'VERIFYING' as const,
+        updatedAt: now,
+        agentTrace: [...current.agentTrace, traceStep],
+      };
+      return { matchToSave: nextMatch, result: nextMatch };
+    },
+  );
 
-  await Promise.all([
-    repo.saveVerificationSession(session),
-    repo.saveMatch(match),
-  ]);
+  await repo.saveVerificationSession(session);
 
   return {
     session: toPublicVerificationSessionDTO(session),
-    match: toPublicMatchDTO(match, lostItem, foundItem),
+    match: toPublicMatchDTO(updatedMatch, lostItem, foundItem),
   };
 }
 
@@ -300,14 +346,38 @@ export async function submitOwnershipVerification(
     throw new ConflictError('This verification session has already been evaluated.');
   }
 
-  const match = await repo.getMatchById(session.matchId);
-  if (!match) {
+  // Validate submitted questionIds match session.questions cleanly
+  const expectedIds = new Set(session.questions.map((q) => q.id));
+  const seenAnswerIds = new Set<string>();
+  for (const ans of req.answers) {
+    if (!expectedIds.has(ans.questionId)) {
+      throw new BadRequestError(
+        `Unknown verification question ID "${ans.questionId}".`,
+      );
+    }
+    if (seenAnswerIds.has(ans.questionId)) {
+      throw new BadRequestError(
+        `Duplicate answer for verification question "${ans.questionId}".`,
+      );
+    }
+    seenAnswerIds.add(ans.questionId);
+  }
+  for (const q of session.questions) {
+    if (!seenAnswerIds.has(q.id)) {
+      throw new BadRequestError(
+        `Missing answer for verification question "${q.id}".`,
+      );
+    }
+  }
+
+  const initialMatch = await repo.getMatchById(session.matchId);
+  if (!initialMatch) {
     throw new NotFoundError('Associated match record not found.');
   }
 
   const [lostItem, foundItem] = await Promise.all([
-    repo.getItemById(match.lostItemId),
-    repo.getItemById(match.foundItemId),
+    repo.getItemById(initialMatch.lostItemId),
+    repo.getItemById(initialMatch.foundItemId),
   ]);
   if (!lostItem || !foundItem) {
     throw new NotFoundError('Associated item records not found.');
@@ -321,46 +391,70 @@ export async function submitOwnershipVerification(
     });
 
   const now = new Date().toISOString();
+  const targetStatus =
+    evaluation.verdict === 'VERIFIED' ? 'VERIFIED' : 'MATCHED';
+
+  const { updatedMatch, issuedPass } = await repo.runMatchTransaction(
+    session.matchId,
+    async (current) => {
+      if (!current) {
+        throw new NotFoundError('Associated match record not found.');
+      }
+      assertValidStatusTransition(current.status, targetStatus, 'Match');
+
+      let passResult: ReturnType<typeof issueRecoveryHandoffPass> | undefined;
+      const nextTrace = [...current.agentTrace, traceStep];
+      if (evaluation.verdict === 'VERIFIED') {
+        passResult = issueRecoveryHandoffPass(current.id);
+        nextTrace.push(passResult.traceStep);
+      }
+
+      const nextMatch = {
+        ...current,
+        status: targetStatus as 'VERIFIED' | 'MATCHED',
+        verificationSummary: {
+          verdict: evaluation.verdict,
+          confidenceScore: evaluation.confidenceScore,
+          rationale: evaluation.rationale,
+          matchedSignals: evaluation.matchedSignals,
+          evaluatedAt: now,
+        },
+        ...(passResult ? { recoveryHandoff: passResult.persistedHandoff } : {}),
+        agentTrace: nextTrace,
+        updatedAt: now,
+      };
+
+      return {
+        matchToSave: nextMatch,
+        result: {
+          updatedMatch: nextMatch,
+          issuedPass: passResult?.issuedPass,
+        },
+      };
+    },
+  );
+
   session.submittedAnswers = req.answers;
   session.evaluation = evaluation;
   session.aiEngine = aiEngine;
   session.updatedAt = now;
 
-  const targetStatus =
-    evaluation.verdict === 'VERIFIED' ? 'VERIFIED' : 'MATCHED';
-  assertValidStatusTransition(match.status, targetStatus, 'Match');
-
-  match.status = targetStatus;
-  match.verificationSummary = {
-    verdict: evaluation.verdict,
-    confidenceScore: evaluation.confidenceScore,
-    rationale: evaluation.rationale,
-    matchedSignals: evaluation.matchedSignals,
-    evaluatedAt: now,
-  };
-  match.agentTrace = [...match.agentTrace, traceStep];
-  match.updatedAt = now;
-
   let notification: NotificationRecord;
-  let issuedPass: IssuedRecoveryPass | undefined;
-  if (evaluation.verdict === 'VERIFIED') {
-    const pass = issueRecoveryHandoffPass(match.id);
-    match.recoveryHandoff = pass.persistedHandoff;
-    match.agentTrace = [...match.agentTrace, pass.traceStep];
-    issuedPass = pass.issuedPass;
+  const writes: Promise<unknown>[] = [repo.saveVerificationSession(session)];
 
+  if (evaluation.verdict === 'VERIFIED') {
     lostItem.status = 'VERIFIED';
     lostItem.updatedAt = now;
     foundItem.status = 'VERIFIED';
     foundItem.updatedAt = now;
-    await Promise.all([repo.saveItem(lostItem), repo.saveItem(foundItem)]);
+    writes.push(repo.saveItem(lostItem), repo.saveItem(foundItem));
 
     notification = buildNotification({
       type: 'VERIFICATION_PASSED',
       recipientRole: 'BOTH',
       title: `Ownership Verified (${evaluation.confidenceScore}%)`,
       message: `One-time recovery pass issued for "${foundItem.title}". Schedule pickup at a campus desk.`,
-      matchId: match.id,
+      matchId: updatedMatch.id,
       itemId: foundItem.id,
     });
   } else {
@@ -372,20 +466,17 @@ export async function submitOwnershipVerification(
           ? 'Verification Needs Desk Review'
           : 'Verification Declined',
       message: `${evaluation.rationale} (${evaluation.confidenceScore}% confidence).`,
-      matchId: match.id,
+      matchId: updatedMatch.id,
       itemId: foundItem.id,
     });
   }
 
-  await Promise.all([
-    repo.saveVerificationSession(session),
-    repo.saveMatch(match),
-    repo.saveNotification(notification),
-  ]);
+  writes.push(repo.saveNotification(notification));
+  await Promise.all(writes);
 
   return {
     session: toPublicVerificationSessionDTO(session),
-    match: toPublicMatchDTO(match, lostItem, foundItem),
+    match: toPublicMatchDTO(updatedMatch, lostItem, foundItem),
     ...(issuedPass ? { issuedPass } : {}),
   };
 }
@@ -394,40 +485,47 @@ export async function scheduleItemRecovery(
   req: ScheduleRecoveryRequest,
 ): Promise<PublicMatchDTO> {
   const repo = getRepository();
-  const match = await repo.getMatchById(req.matchId);
-  if (!match) {
-    throw new NotFoundError(`Match "${req.matchId}" not found.`);
-  }
+  const now = new Date().toISOString();
 
-  assertValidStatusTransition(match.status, 'HANDOFF_SCHEDULED', 'Match');
+  const updatedMatch = await repo.runMatchTransaction(
+    req.matchId,
+    async (current) => {
+      if (!current) {
+        throw new NotFoundError(`Match "${req.matchId}" not found.`);
+      }
+      assertValidStatusTransition(current.status, 'HANDOFF_SCHEDULED', 'Match');
+      if (!current.recoveryHandoff) {
+        throw new ConflictError(
+          'Recovery handoff pass is not available until ownership is VERIFIED.',
+        );
+      }
 
-  if (!match.recoveryHandoff) {
-    throw new ConflictError(
-      'Recovery handoff pass is not available until ownership is VERIFIED.',
-    );
-  }
+      const nextMatch = {
+        ...current,
+        status: 'HANDOFF_SCHEDULED' as const,
+        recoveryHandoff: {
+          ...current.recoveryHandoff,
+          pickupDesk: req.pickupDesk,
+          pickupTime: req.pickupTime,
+          scheduledAt: now,
+        },
+        agentTrace: [
+          ...current.agentTrace,
+          createScheduleTraceStep(req.pickupDesk, req.pickupTime),
+        ],
+        updatedAt: now,
+      };
+      return { matchToSave: nextMatch, result: nextMatch };
+    },
+  );
 
   const [lostItem, foundItem] = await Promise.all([
-    repo.getItemById(match.lostItemId),
-    repo.getItemById(match.foundItemId),
+    repo.getItemById(updatedMatch.lostItemId),
+    repo.getItemById(updatedMatch.foundItemId),
   ]);
   if (!lostItem || !foundItem) {
     throw new NotFoundError('Associated item records not found.');
   }
-
-  const now = new Date().toISOString();
-  match.status = 'HANDOFF_SCHEDULED';
-  match.recoveryHandoff = {
-    ...match.recoveryHandoff,
-    pickupDesk: req.pickupDesk,
-    pickupTime: req.pickupTime,
-    scheduledAt: now,
-  };
-  match.agentTrace = [
-    ...match.agentTrace,
-    createScheduleTraceStep(req.pickupDesk, req.pickupTime),
-  ];
-  match.updatedAt = now;
 
   lostItem.status = 'HANDOFF_SCHEDULED';
   lostItem.updatedAt = now;
@@ -439,61 +537,71 @@ export async function scheduleItemRecovery(
     recipientRole: 'BOTH',
     title: 'Campus Pickup Scheduled',
     message: `"${foundItem.title}" pickup scheduled at ${req.pickupDesk} (${req.pickupTime}). Present your one-time recovery pass at the desk.`,
-    matchId: match.id,
+    matchId: updatedMatch.id,
     itemId: foundItem.id,
   });
 
   await Promise.all([
-    repo.saveMatch(match),
     repo.saveItem(lostItem),
     repo.saveItem(foundItem),
     repo.saveNotification(notification),
   ]);
 
-  return toPublicMatchDTO(match, lostItem, foundItem);
+  return toPublicMatchDTO(updatedMatch, lostItem, foundItem);
 }
 
 export async function completeItemRecovery(
   req: CompleteRecoveryRequest,
 ): Promise<PublicMatchDTO> {
   const repo = getRepository();
-  const match = await repo.getMatchById(req.matchId);
-  if (!match) {
-    throw new NotFoundError(`Match "${req.matchId}" not found.`);
-  }
+  const now = new Date().toISOString();
 
-  assertValidStatusTransition(match.status, 'RECOVERED', 'Match');
+  const updatedMatch = await repo.runMatchTransaction(
+    req.matchId,
+    async (current) => {
+      if (!current) {
+        throw new NotFoundError(`Match "${req.matchId}" not found.`);
+      }
+      assertValidStatusTransition(current.status, 'RECOVERED', 'Match');
+      if (!current.recoveryHandoff) {
+        throw new ConflictError('No recovery handoff pass exists for this match.');
+      }
+      if (
+        !verifyHandoffCodeHash(
+          req.handoffCode,
+          current.recoveryHandoff.handoffCodeHash,
+        )
+      ) {
+        throw new BadRequestError(
+          'Handoff code does not match the issued Recovery Pass.',
+        );
+      }
 
-  if (!match.recoveryHandoff) {
-    throw new ConflictError('No recovery handoff pass exists for this match.');
-  }
-
-  if (!verifyHandoffCodeHash(req.handoffCode, match.recoveryHandoff.handoffCodeHash)) {
-    throw new BadRequestError(
-      'Handoff code does not match the issued Recovery Pass.',
-    );
-  }
+      const nextMatch = {
+        ...current,
+        status: 'RECOVERED' as const,
+        recoveryHandoff: {
+          ...current.recoveryHandoff,
+          recoveredAt: now,
+          verifiedByStaff: req.verifiedByStaff,
+        },
+        agentTrace: [
+          ...current.agentTrace,
+          createCompletionTraceStep(req.verifiedByStaff),
+        ],
+        updatedAt: now,
+      };
+      return { matchToSave: nextMatch, result: nextMatch };
+    },
+  );
 
   const [lostItem, foundItem] = await Promise.all([
-    repo.getItemById(match.lostItemId),
-    repo.getItemById(match.foundItemId),
+    repo.getItemById(updatedMatch.lostItemId),
+    repo.getItemById(updatedMatch.foundItemId),
   ]);
   if (!lostItem || !foundItem) {
     throw new NotFoundError('Associated item records not found.');
   }
-
-  const now = new Date().toISOString();
-  match.status = 'RECOVERED';
-  match.recoveryHandoff = {
-    ...match.recoveryHandoff,
-    recoveredAt: now,
-    verifiedByStaff: req.verifiedByStaff,
-  };
-  match.agentTrace = [
-    ...match.agentTrace,
-    createCompletionTraceStep(req.verifiedByStaff),
-  ];
-  match.updatedAt = now;
 
   lostItem.status = 'RECOVERED';
   lostItem.updatedAt = now;
@@ -505,18 +613,17 @@ export async function completeItemRecovery(
     recipientRole: 'BOTH',
     title: 'Recovery Complete',
     message: `"${foundItem.title}" has been verified and returned to its owner via ${req.verifiedByStaff}.`,
-    matchId: match.id,
+    matchId: updatedMatch.id,
     itemId: foundItem.id,
   });
 
   await Promise.all([
-    repo.saveMatch(match),
     repo.saveItem(lostItem),
     repo.saveItem(foundItem),
     repo.saveNotification(notification),
   ]);
 
-  return toPublicMatchDTO(match, lostItem, foundItem);
+  return toPublicMatchDTO(updatedMatch, lostItem, foundItem);
 }
 
 export async function listNotifications(): Promise<NotificationRecord[]> {

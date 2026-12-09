@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { CAMPUS_ZONES } from '@/lib/campusZones';
+
+const VALID_ZONE_IDS = new Set(CAMPUS_ZONES.map((z) => z.id));
 
 export const ItemTypeSchema = z.enum(['LOST', 'FOUND']);
 
@@ -70,7 +73,14 @@ export const CreateItemRequestSchema = z.object({
     .min(10, 'Description must be at least 10 characters')
     .max(1500),
   category: ItemCategorySchema,
-  zoneId: z.string().trim().min(2, 'Please select a campus zone').max(64),
+  zoneId: z
+    .string()
+    .trim()
+    .min(2, 'Please select a campus zone')
+    .max(64)
+    .refine((val) => VALID_ZONE_IDS.has(val), {
+      message: 'Please select a valid campus zone',
+    }),
   occurredAt: z.string().refine((val) => !Number.isNaN(new Date(val).getTime()), {
     message: 'Please provide a valid date and time',
   }),
@@ -102,6 +112,17 @@ export const ItemRecordSchema = z.object({
   imageDataUrl: z.string(),
   aiEngine: z.enum(['gemini', 'fallback']),
   agentTrace: z.array(AgentTraceStepSchema),
+});
+
+export const ListItemsQuerySchema = z.object({
+  type: ItemTypeSchema.optional(),
+  zoneId: z
+    .string()
+    .trim()
+    .refine((val) => val === 'ALL' || VALID_ZONE_IDS.has(val), {
+      message: 'Invalid campus zone filter',
+    })
+    .optional(),
 });
 
 export const PublicItemDTOSchema = ItemRecordSchema.omit({

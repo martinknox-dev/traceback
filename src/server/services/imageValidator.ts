@@ -1,3 +1,5 @@
+import { AppError } from './errors';
+
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB for Gemini vision analysis
 export const MAX_PERSISTED_IMAGE_BYTES = 550 * 1024; // 550 KB binary (<= 750 KB base64) for Firestore 1 MiB doc safety
 
@@ -16,10 +18,9 @@ export interface ValidatedImage {
   dataUrl: string;
 }
 
-export class ImageValidationError extends Error {
-  public readonly statusCode = 400;
+export class ImageValidationError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(400, message, 'IMAGE_VALIDATION_ERROR');
     this.name = 'ImageValidationError';
   }
 }

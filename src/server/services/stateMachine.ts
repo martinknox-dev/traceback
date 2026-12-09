@@ -1,9 +1,9 @@
 import type { ItemStatus } from '@/features/items/schemas';
+import { AppError } from './errors';
 
-export class ConflictError extends Error {
-  public readonly statusCode = 409;
+export class ConflictError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(409, message, 'CONFLICT');
     this.name = 'ConflictError';
   }
 }

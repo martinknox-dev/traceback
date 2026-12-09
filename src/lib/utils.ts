@@ -74,3 +74,57 @@ export function generateHandoffCode(): string {
   const suffix = randomFromAlphabet(CODE_ALPHANUM, 2);
   return `TB-${digits}-${suffix}`;
 }
+
+const ITEM_CATEGORY_LABELS: Record<string, string> = {
+  ELECTRONICS: 'electronics',
+  ID_CARDS: 'ID card',
+  ACCESSORIES: 'accessory',
+  BAGS: 'bag',
+  BOTTLES: 'bottle',
+  STATIONERY: 'stationery item',
+  KEYS: 'keys',
+  OTHER: 'campus item',
+};
+
+export function formatCategoryLabel(category: string): string {
+  return (
+    ITEM_CATEGORY_LABELS[category] ??
+    category.toLowerCase().replaceAll('_', ' ')
+  );
+}
+
+export const ITEM_STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Open',
+  MATCHED: 'Matched',
+  VERIFYING: 'Verifying',
+  VERIFIED: 'Verified',
+  HANDOFF_SCHEDULED: 'Pickup Scheduled',
+  RECOVERED: 'Recovered',
+};
+
+export const VERIFICATION_VERDICT_LABELS: Record<string, string> = {
+  VERIFIED: 'Verified Owner',
+  NEEDS_REVIEW: 'Needs Desk Review',
+  REJECTED: 'Declined',
+};
+
+export const NOTIFICATION_ROLE_LABELS: Record<string, string> = {
+  OWNER: 'Owner Alert',
+  FINDER: 'Finder Alert',
+  BOTH: 'Owner & Finder',
+};
+
+export function formatStatusLabel(status: string): string {
+  return ITEM_STATUS_LABELS[status] ?? status.toLowerCase().replaceAll('_', ' ');
+}
+
+export function formatVerdictLabel(verdict: string): string {
+  return (
+    VERIFICATION_VERDICT_LABELS[verdict] ??
+    verdict.toLowerCase().replaceAll('_', ' ')
+  );
+}
+
+export function formatRecipientRoleLabel(role: string): string {
+  return NOTIFICATION_ROLE_LABELS[role] ?? role;
+}

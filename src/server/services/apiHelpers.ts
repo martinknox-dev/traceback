@@ -1,11 +1,54 @@
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { getErrorMessage } from '@/lib/utils';
-import { BadRequestError, NotFoundError } from '@/server/agents/orchestrator';
-import { ImageValidationError } from './imageValidator';
+import { AppError } from './errors';
 import { logEvent } from './logger';
 import { checkRateLimit, getClientIdentifier } from './rateLimiter';
-import { ConflictError } from './stateMachine';
+
+export const DEFAULT_MAX_JSON_BYTES = 1_000_000; // 1 MB
+export const UPLOAD_MAX_JSON_BYTES = 6_200_000; // ~6.2 MB for base64 image payloads
+
+export async function parseJsonBody(
+  request: Request,
+  maxBytes = DEFAULT_MAX_JSON_BYTES,
+): Promise<unknown> {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new AppError(
+        413,
+        `Request payload exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+        'PAYLOAD_TOO_LARGE',
+      );
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    throw new AppError(400, 'Unable to read request body.', 'INVALID_BODY');
+  }
+
+  if (Buffer.byteLength(rawText, 'utf8') > maxBytes) {
+    throw new AppError(
+      413,
+      `Request payload exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+      'PAYLOAD_TOO_LARGE',
+    );
+  }
+
+  if (!rawText.trim()) {
+    throw new AppError(400, 'Request body cannot be empty.', 'EMPTY_BODY');
+  }
+
+  try {
+    return JSON.parse(rawText) as unknown;
+  } catch {
+    throw new AppError(400, 'Malformed JSON request body.', 'INVALID_JSON');
+  }
+}
 
 export function enforceRateLimit(
   request: Request,
@@ -41,19 +84,11 @@ export function handleApiError(error: unknown, component: string): NextResponse 
     );
   }
 
-  if (
-    error instanceof ImageValidationError ||
-    error instanceof BadRequestError
-  ) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
-  }
-
-  if (error instanceof NotFoundError) {
-    return NextResponse.json({ error: error.message }, { status: 404 });
-  }
-
-  if (error instanceof ConflictError) {
-    return NextResponse.json({ error: error.message }, { status: 409 });
+  if (error instanceof AppError) {
+    return NextResponse.json(
+      { error: error.message },
+      { status: error.statusCode },
+    );
   }
 
   const message = getErrorMessage(error);

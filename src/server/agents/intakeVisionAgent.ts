@@ -5,6 +5,7 @@ import {
   type VisionAnalysisResult,
   VisionAnalysisSchema,
 } from '@/features/items/schemas';
+import { formatCategoryLabel } from '@/lib/utils';
 import {
   generateStructuredJsonWithGemini,
   wrapUntrustedInput,
@@ -136,11 +137,13 @@ function deterministicAnalyze(
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const categoryLabel = formatCategoryLabel(category);
   const rawTitle =
     sentenceSplit[0]?.slice(0, 64) ||
-    `${primaryColors[0]} ${category.toLowerCase().replace('_', ' ')}`;
+    `${primaryColors[0]} ${categoryLabel}`;
 
   const hiddenAttributes: string[] = [];
+  let sanitizedDescription = trimmed;
   if (type === 'FOUND') {
     const cluePatterns = [
       /(?:sticker|scratch|dent|initials|engraving|crack|tape|inside|hinge|underneath|name|cardholder)[^.!?]*/gi,
@@ -149,26 +152,37 @@ function deterministicAnalyze(
       const matches = trimmed.match(pattern);
       if (matches) {
         for (const m of matches) {
-          hiddenAttributes.push(m.trim().slice(0, 140));
+          const clue = m.trim().slice(0, 140);
+          if (clue.length > 0) {
+            hiddenAttributes.push(clue);
+            sanitizedDescription = sanitizedDescription
+              .replace(m, '[protected detail]')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
+          }
         }
       }
     }
-    if (hiddenAttributes.length === 0 && trimmed.length > 0) {
-      hiddenAttributes.push(
-        `Distinctive condition detail noted at intake (${category.toLowerCase()})`,
-      );
-    }
   }
+
+  const fallbackPublicSummary = `${type === 'FOUND' ? 'Found' : 'Lost'} ${primaryColors.join('/')} ${categoryLabel} reported on campus.`;
+  const cleanSummaryCandidate =
+    type === 'FOUND' && hiddenAttributes.length > 0
+      ? sanitizedDescription.slice(0, 220)
+      : trimmed.slice(0, 220);
 
   return {
     category,
-    title: rawTitle.length >= 3 ? rawTitle : `${category} Item Report`,
+    title: rawTitle.length >= 3 ? rawTitle : `${categoryLabel} report`,
     primaryColors,
     brandOrModel: matchedBrand,
     publicSummary:
-      trimmed.length >= 10
-        ? trimmed.slice(0, 220)
-        : `${type === 'FOUND' ? 'Found' : 'Lost'} ${primaryColors.join('/')} ${category.toLowerCase().replace('_', ' ')} reported on campus.`,
+      cleanSummaryCandidate.length >= 10 &&
+      !hiddenAttributes.some((h) =>
+        cleanSummaryCandidate.toLowerCase().includes(h.toLowerCase()),
+      )
+        ? cleanSummaryCandidate
+        : fallbackPublicSummary,
     semanticTags,
     hiddenAttributes: hiddenAttributes.slice(0, 5),
   };

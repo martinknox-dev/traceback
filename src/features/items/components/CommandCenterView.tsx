@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowRight, Compass, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Compass, Search } from 'lucide-react';
+import { CampusZoneBadge } from '@/components/shared/CampusZoneBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { ItemTypeBadge, StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { PublicItemDTO } from '@/features/items/schemas';
 import type { PublicMatchDTO } from '@/features/matching/schemas';
-import { getCampusZoneOrDefault } from '@/lib/campusZones';
 import { formatRelativeTime } from '@/lib/dateUtils';
+import { formatCategoryLabel } from '@/lib/utils';
 import { CampusZoneMap } from './CampusZoneMap';
 
 interface CommandCenterViewProps {
@@ -186,17 +188,6 @@ export function CommandCenterView({
         ) : (
           <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.08] md:grid-cols-2">
             {filteredItems.map((item) => {
-              const isLost = item.type === 'LOST';
-              const dotClass =
-                item.status === 'RECOVERED' || item.status === 'VERIFIED'
-                  ? 'bg-[#34D399]'
-                  : isLost
-                    ? 'bg-[#F59E0B]'
-                    : item.status === 'MATCHED'
-                      ? 'bg-[#60A5FA]'
-                      : 'bg-[#34D399]';
-              const zone = getCampusZoneOrDefault(item.zoneId);
-
               return (
                 <article
                   key={item.id}
@@ -204,30 +195,17 @@ export function CommandCenterView({
                 >
                   <img
                     src={item.imageDataUrl}
-                    alt={`${item.title} (${item.category.toLowerCase().replace('_', ' ')})`}
+                    alt={`${item.title} (${formatCategoryLabel(item.category)})`}
                     className="h-[52px] w-[52px] shrink-0 rounded-lg border border-white/[0.08] bg-[#161619] object-cover"
                   />
 
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                      <div className="flex items-center gap-1.5 text-[#A1A1AA]">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${dotClass}`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={
-                            isLost ? 'text-[#F59E0B]' : 'text-[#34D399]'
-                          }
-                        >
-                          {item.type}
-                        </span>
-                        <span className="text-[#8A8A93]" aria-hidden="true">
-                          ·
-                        </span>
-                        <span>{item.status}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ItemTypeBadge type={item.type} />
+                        <StatusBadge status={item.status} />
                       </div>
-                      <span className="tabular-nums text-[#8A8A93]">
+                      <span className="font-mono text-[11px] tabular-nums text-[#8A8A93]">
                         {formatRelativeTime(item.occurredAt)}
                       </span>
                     </div>
@@ -240,16 +218,13 @@ export function CommandCenterView({
                     </p>
 
                     <div className="flex items-center justify-between gap-2 pt-1.5 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-[#8A8A93]">
-                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{zone.name}</span>
-                      </span>
+                      <CampusZoneBadge zoneId={item.zoneId} />
 
                       {item.status === 'MATCHED' ? (
                         <button
                           type="button"
                           onClick={onNavigateMatches}
-                          className="inline-flex items-center gap-1 font-medium text-[#F4F4F5] hover:underline"
+                          className="inline-flex items-center gap-1 font-medium text-[#F4F4F5] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F4F5]"
                         >
                           <span>Inspect Match</span>
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />

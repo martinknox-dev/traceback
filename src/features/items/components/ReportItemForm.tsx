@@ -24,6 +24,7 @@ import {
   type VisionAnalysisResult,
 } from '@/features/items/schemas';
 import { compressImageFile } from '@/features/items/utils/imageCompress';
+import { apiRequest } from '@/lib/apiClient';
 import { CAMPUS_ZONES } from '@/lib/campusZones';
 import { toLocalDateTimeInput } from '@/lib/dateUtils';
 import { getErrorMessage } from '@/lib/utils';
@@ -93,23 +94,17 @@ export function ReportItemForm({
     setAnalyzing(true);
     setFormError(null);
     try {
-      const res = await fetch('/api/items/analyze', {
+      const data = await apiRequest<{
+        analysis: VisionAnalysisResult;
+        aiEngine: 'gemini' | 'fallback';
+      }>('/api/items/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type,
           description: description.trim(),
           imageDataUrl,
         }),
       });
-      const data = (await res.json()) as {
-        analysis?: VisionAnalysisResult;
-        aiEngine?: 'gemini' | 'fallback';
-        error?: string;
-      };
-      if (!res.ok || !data.analysis) {
-        throw new Error(data.error || 'Vision analysis failed.');
-      }
 
       const a = data.analysis;
       if (!title.trim()) setTitle(a.title);

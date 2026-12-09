@@ -9,6 +9,7 @@ import {
 } from '@/app/api/notifications/route';
 import { POST as completeRecovery } from '@/app/api/recovery/complete/route';
 import { POST as scheduleRecovery } from '@/app/api/recovery/schedule/route';
+import { GET as getActiveVerification } from '@/app/api/verification/route';
 import { POST as startVerification } from '@/app/api/verification/start/route';
 import { POST as submitVerification } from '@/app/api/verification/submit/route';
 import { resetMemoryRepositoryForTests } from '@/server/repositories/itemRepository';
@@ -99,6 +100,20 @@ describe('API Route Integration Lifecycle', () => {
       session: { id: string; questions: Array<{ id: string }> };
     };
 
+    // 3b. Active VERIFYING session can be resumed via GET /api/verification
+    const resumeRes = await getActiveVerification(
+      new Request(
+        'http://localhost/api/verification?matchId=match-demo-earbuds',
+      ),
+    );
+    expect(resumeRes.status).toBe(200);
+    const resumeText = await resumeRes.text();
+    const resumeData = JSON.parse(resumeText) as {
+      session: { sessionId: string; questions: Array<{ id: string }> };
+    };
+    expect(resumeData.session.sessionId).toBe(startData.session.id);
+    expect(resumeText).not.toContain('medium-blue silicone');
+
     // 4. Submit invalid/wrong answers -> REJECTED without leaking hidden clue
     const wrongRes = await submitVerification(
       jsonReq('http://localhost/api/verification/submit', 'POST', {
@@ -168,6 +183,16 @@ describe('API Route Integration Lifecycle', () => {
     );
     expect(schedRes.status).toBe(200);
 
+    // 6b. Wrong handoffCode is rejected with 400
+    const wrongCodeRes = await completeRecovery(
+      jsonReq('http://localhost/api/recovery/complete', 'POST', {
+        matchId: 'match-demo-earbuds',
+        handoffCode: 'TB-0000-ZZ',
+        verifiedByStaff: 'Desk Steward',
+      }),
+    );
+    expect(wrongCodeRes.status).toBe(400);
+
     const completeRes = await completeRecovery(
       jsonReq('http://localhost/api/recovery/complete', 'POST', {
         matchId: 'match-demo-earbuds',
@@ -195,7 +220,7 @@ describe('API Route Integration Lifecycle', () => {
     expect(notifPatch.status).toBe(200);
   });
 
-  it('rejects invalid POST /api/items payloads with 400', async () => {
+  it('rejects invalid POST /api/items payloads, malformed JSON, and invalid zone/desk with 400', async () => {
     const res = await postItem(
       jsonReq('http://localhost/api/items', 'POST', {
         type: 'LOST',
@@ -204,5 +229,69 @@ describe('API Route Integration Lifecycle', () => {
       }),
     );
     expect(res.status).toBe(400);
+
+    const malformedRes = await postItem(
+      new Request('http://localhost/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"broken": ',
+      }),
+    );
+    expect(malformedRes.status).toBe(400);
+
+    const badZoneRes = await postItem(
+      jsonReq('http://localhost/api/items', 'POST', {
+        type: 'LOST',
+        title: 'Valid Title',
+        description: 'Valid description longer than ten chars.',
+        category: 'ELECTRONICS',
+        zoneId: 'mars-base',
+        occurredAt: new Date().toISOString(),
+      }),
+    );
+    expect(badZoneRes.status).toBe(400);
+
+    const badDeskRes = await scheduleRecovery(
+      jsonReq('http://localhost/api/recovery/schedule', 'POST', {
+        matchId: 'match-demo-earbuds',
+        pickupDesk: 'Unauthorized Alley',
+        pickupTime: 'Today 5:00 PM',
+      }),
+    );
+    expect(badDeskRes.status).toBe(400);
+  });
+
+  it('enforces 429 rate limiting even when leftmost X-Forwarded-For is spoofed', async () => {
+    for (let i = 0; i < 20; i++) {
+      const res = await analyzeItem(
+        new Request('http://localhost/api/items/analyze', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': `198.51.100.${i}, 203.0.113.10`,
+          },
+          body: JSON.stringify({
+            type: 'LOST',
+            description: 'Black wireless earbuds case lost near library.',
+          }),
+        }),
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blocked = await analyzeItem(
+      new Request('http://localhost/api/items/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '198.51.100.250, 203.0.113.10',
+        },
+        body: JSON.stringify({
+          type: 'LOST',
+          description: 'Black wireless earbuds case lost near library.',
+        }),
+      }),
+    );
+    expect(blocked.status).toBe(429);
   });
 });

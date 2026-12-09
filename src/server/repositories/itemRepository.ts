@@ -14,9 +14,18 @@ export interface DataRepository {
   listMatches(): Promise<MatchRecord[]>;
   getMatchById(id: string): Promise<MatchRecord | null>;
   saveMatch(match: MatchRecord): Promise<MatchRecord>;
+  runMatchTransaction<T>(
+    matchId: string,
+    fn: (
+      current: MatchRecord | null,
+    ) => Promise<{ matchToSave?: MatchRecord; result: T }>,
+  ): Promise<T>;
 
   getVerificationSessionById(
     id: string,
+  ): Promise<VerificationSessionRecord | null>;
+  getOpenVerificationSessionByMatchId(
+    matchId: string,
   ): Promise<VerificationSessionRecord | null>;
   saveVerificationSession(
     session: VerificationSessionRecord,
@@ -25,6 +34,8 @@ export interface DataRepository {
   listNotifications(): Promise<NotificationRecord[]>;
   saveNotification(notification: NotificationRecord): Promise<NotificationRecord>;
   markNotificationsRead(ids?: string[]): Promise<number>;
+
+  ping(): Promise<boolean>;
 }
 
 const globalForRepo = globalThis as unknown as {

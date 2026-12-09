@@ -5,6 +5,7 @@ import {
   type ScoreBreakdown,
 } from '@/features/matching/schemas';
 import { getCampusZoneOrDefault } from '@/lib/campusZones';
+import { formatCategoryLabel } from '@/lib/utils';
 import {
   generateStructuredJsonWithGemini,
   wrapUntrustedInput,
@@ -29,7 +30,7 @@ function deterministicRationale(
       ? `${breakdown.hoursDelta}h after the reported loss`
       : `${Math.abs(breakdown.hoursDelta)}h before the reported loss`;
 
-  return `Visual/semantic similarity scored ${breakdown.visualSemantic}% across ${lostItem.category.toLowerCase().replace('_', ' ')} attributes. Locations align across ${distanceText}, recorded ${timeText}.`;
+  return `Visual/semantic similarity scored ${breakdown.visualSemantic}% across ${formatCategoryLabel(lostItem.category)} attributes. Locations align across ${distanceText}, recorded ${timeText}.`;
 }
 
 async function generateMatchRationale(
@@ -118,49 +119,49 @@ export async function runMatchingDetectiveAgent(params: {
     .sort((a, b) => b.score.overallScore - a.score.overallScore)
     .slice(0, 3);
 
-  const createdMatches: MatchRecord[] = [];
+  const newCandidates = scoredCandidates.filter(
+    (candidate) =>
+      !params.existingMatches.some(
+        (m) =>
+          m.lostItemId === candidate.lostItem.id &&
+          m.foundItemId === candidate.foundItem.id,
+      ),
+  );
+
   const now = new Date().toISOString();
+  const createdMatches: MatchRecord[] = await Promise.all(
+    newCandidates.map(async (candidate) => {
+      const { rationale, aiEngine } = await generateMatchRationale(
+        candidate.lostItem,
+        candidate.foundItem,
+        candidate.score.breakdown,
+      );
 
-  for (const candidate of scoredCandidates) {
-    const alreadyExists = params.existingMatches.some(
-      (m) =>
-        m.lostItemId === candidate.lostItem.id &&
-        m.foundItemId === candidate.foundItem.id,
-    );
-    if (alreadyExists) continue;
+      const stepTimestamp = new Date().toISOString();
+      const detectiveStep: AgentTraceStep = {
+        agentName: 'MatchingDetectiveAgent',
+        action: 'Score multi-signal spatiotemporal candidate',
+        status: aiEngine === 'gemini' ? 'COMPLETED' : 'FALLBACK',
+        durationMs: Math.max(1, Date.now() - start),
+        summary: `Scored ${candidate.score.overallScore}/100 (${candidate.score.breakdown.distanceMeters}m, ${candidate.score.breakdown.hoursDelta}h delta).`,
+        timestamp: stepTimestamp,
+      };
 
-    const { rationale, aiEngine } = await generateMatchRationale(
-      candidate.lostItem,
-      candidate.foundItem,
-      candidate.score.breakdown,
-    );
-
-    const stepTimestamp = new Date().toISOString();
-    const detectiveStep: AgentTraceStep = {
-      agentName: 'MatchingDetectiveAgent',
-      action: 'Score multi-signal spatiotemporal candidate',
-      status: aiEngine === 'gemini' ? 'COMPLETED' : 'FALLBACK',
-      durationMs: Math.max(1, Date.now() - start),
-      summary: `Scored ${candidate.score.overallScore}/100 (${candidate.score.breakdown.distanceMeters}m, ${candidate.score.breakdown.hoursDelta}h delta).`,
-      timestamp: stepTimestamp,
-    };
-
-    const matchRecord: MatchRecord = {
-      id: `match-${globalThis.crypto.randomUUID().slice(0, 8)}`,
-      lostItemId: candidate.lostItem.id,
-      foundItemId: candidate.foundItem.id,
-      status: 'MATCHED',
-      overallScore: candidate.score.overallScore,
-      breakdown: candidate.score.breakdown,
-      aiRationale: rationale,
-      aiEngine,
-      agentTrace: [...params.newItem.agentTrace, detectiveStep],
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    createdMatches.push(matchRecord);
-  }
+      return {
+        id: `match-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+        lostItemId: candidate.lostItem.id,
+        foundItemId: candidate.foundItem.id,
+        status: 'MATCHED',
+        overallScore: candidate.score.overallScore,
+        breakdown: candidate.score.breakdown,
+        aiRationale: rationale,
+        aiEngine,
+        agentTrace: [...params.newItem.agentTrace, detectiveStep],
+        createdAt: now,
+        updatedAt: now,
+      };
+    }),
+  );
 
   const durationMs = Math.max(1, Date.now() - start);
   return {

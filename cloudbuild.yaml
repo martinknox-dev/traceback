@@ -28,11 +28,14 @@ steps:
       - '8080'
       - '--set-env-vars'
       - 'NODE_ENV=production,GEMINI_MODEL=gemini-2.5-flash,FIRESTORE_PROJECT_ID=$PROJECT_ID'
+      - '--set-secrets'
+      - 'GEMINI_API_KEY=${_GEMINI_API_KEY_SECRET}:latest'
 
 substitutions:
   _REGION: us-central1
   _REPO: traceback-repo
   _SERVICE_NAME: traceback
+  _GEMINI_API_KEY_SECRET: gemini-api-key
 
 images:
   - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/traceback:$SHORT_SHA'

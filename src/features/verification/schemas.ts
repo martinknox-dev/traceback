@@ -23,6 +23,10 @@ export const VerificationEvaluationLLMOutputSchema = z.object({
   matchedSignals: z.array(z.string().max(120)).max(6),
 });
 
+export const GetActiveVerificationQuerySchema = z.object({
+  matchId: z.string().trim().min(1, 'Match ID is required'),
+});
+
 export const StartVerificationRequestSchema = z.object({
   matchId: z.string().trim().min(1, 'Match ID is required'),
   claimantLabel: z.string().trim().max(80).optional().default('Campus Claimant'),

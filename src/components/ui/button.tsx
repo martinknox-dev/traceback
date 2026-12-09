@@ -16,8 +16,6 @@ const buttonVariants = cva(
           'border border-white/[0.12] bg-transparent text-[#F4F4F5] hover:bg-[#18181B] hover:border-white/[0.20]',
         ghost:
           'text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#F4F4F5]',
-        emerald:
-          'bg-[#F4F4F5] text-[#09090B] hover:bg-white border border-[#F4F4F5]',
         destructive:
           'bg-[#F87171]/15 text-[#F87171] hover:bg-[#F87171]/25 border border-[#F87171]/30',
       },

@@ -1,15 +1,26 @@
 import { NextResponse } from 'next/server';
-import { getStorageMode } from '@/server/repositories/itemRepository';
-import { getAiMode } from '@/server/services/geminiClient';
+import { getRepository, getStorageMode } from '@/server/repositories/itemRepository';
+import { getGeminiHealthStatus } from '@/server/services/geminiClient';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<NextResponse> {
-  return NextResponse.json({
-    status: 'ok',
-    service: 'traceback',
-    storage: getStorageMode(),
-    aiMode: getAiMode(),
-    timestamp: new Date().toISOString(),
-  });
+  const storage = getStorageMode();
+  const storageHealthy =
+    storage === 'firestore' ? await getRepository().ping() : true;
+  const gemini = getGeminiHealthStatus();
+
+  const status = storageHealthy ? 'ok' : 'degraded';
+  return NextResponse.json(
+    {
+      status,
+      service: 'traceback',
+      storage,
+      storageHealthy,
+      aiMode: gemini.aiMode,
+      aiStatus: gemini.aiStatus,
+      timestamp: new Date().toISOString(),
+    },
+    { status: storageHealthy ? 200 : 503 },
+  );
 }

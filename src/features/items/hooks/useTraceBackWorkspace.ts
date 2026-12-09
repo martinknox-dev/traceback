@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { CreateItemRequest, PublicItemDTO } from '@/features/items/schemas';
 import type { IssuedRecoveryPass, PublicMatchDTO } from '@/features/matching/schemas';
@@ -9,12 +9,15 @@ import type {
   PublicVerificationSessionDTO,
   SubmitVerificationAnswer,
 } from '@/features/verification/schemas';
+import { apiRequest } from '@/lib/apiClient';
 import { getErrorMessage } from '@/lib/utils';
 
 export interface SystemHealthInfo {
   status: string;
   storage: 'firestore' | 'memory';
+  storageHealthy?: boolean;
   aiMode: 'gemini' | 'fallback';
+  aiStatus?: 'live' | 'degraded' | 'fallback';
 }
 
 export function useTraceBackWorkspace() {
@@ -25,68 +28,86 @@ export function useTraceBackWorkspace() {
     status: 'ok',
     storage: 'memory',
     aiMode: 'fallback',
+    aiStatus: 'fallback',
   });
   const [loading, setLoading] = useState(true);
   const [liveStatusMessage, setLiveStatusMessage] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
 
-  const refreshAll = useCallback(async () => {
+  const refreshAll = useCallback(async (signal?: AbortSignal) => {
     try {
-      const [healthRes, itemsRes, matchesRes, notifRes] = await Promise.all([
-        fetch('/api/health', { cache: 'no-store' }),
-        fetch('/api/items', { cache: 'no-store' }),
-        fetch('/api/matches', { cache: 'no-store' }),
-        fetch('/api/notifications', { cache: 'no-store' }),
+      const fetchOpts = { cache: 'no-store' as const, signal };
+      const [healthRes, itemsRes, matchesRes, notifRes] = await Promise.allSettled([
+        apiRequest<SystemHealthInfo>('/api/health', fetchOpts),
+        apiRequest<{ items: PublicItemDTO[] }>('/api/items', fetchOpts),
+        apiRequest<{ matches: PublicMatchDTO[] }>('/api/matches', fetchOpts),
+        apiRequest<{ notifications: NotificationRecord[] }>(
+          '/api/notifications',
+          fetchOpts,
+        ),
       ]);
 
-      if (healthRes.ok) {
-        const healthData = (await healthRes.json()) as SystemHealthInfo;
-        setHealth(healthData);
+      if (signal?.aborted) return;
+
+      const failures: string[] = [];
+      if (healthRes.status === 'fulfilled') {
+        setHealth(healthRes.value);
+      } else {
+        failures.push(getErrorMessage(healthRes.reason));
       }
-      if (itemsRes.ok) {
-        const itemsData = (await itemsRes.json()) as { items: PublicItemDTO[] };
-        setItems(itemsData.items);
+
+      if (itemsRes.status === 'fulfilled') {
+        setItems(itemsRes.value.items);
+      } else {
+        failures.push(getErrorMessage(itemsRes.reason));
       }
-      if (matchesRes.ok) {
-        const matchesData = (await matchesRes.json()) as {
-          matches: PublicMatchDTO[];
-        };
-        setMatches(matchesData.matches);
+
+      if (matchesRes.status === 'fulfilled') {
+        setMatches(matchesRes.value.matches);
+      } else {
+        failures.push(getErrorMessage(matchesRes.reason));
       }
-      if (notifRes.ok) {
-        const notifData = (await notifRes.json()) as {
-          notifications: NotificationRecord[];
-        };
-        setNotifications(notifData.notifications);
+
+      if (notifRes.status === 'fulfilled') {
+        setNotifications(notifRes.value.notifications);
+      } else {
+        failures.push(getErrorMessage(notifRes.reason));
+      }
+
+      if (failures.length > 0) {
+        toast.error(failures[0] ?? 'Unable to load workspace data.');
       }
     } catch (error) {
+      if ((error as { name?: string })?.name === 'AbortError') return;
       toast.error(getErrorMessage(error));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void refreshAll();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void refreshAll(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [refreshAll]);
 
   const submitNewItem = useCallback(
     async (payload: CreateItemRequest) => {
-      const res = await fetch('/api/items', {
+      const data = await apiRequest<{
+        item: PublicItemDTO;
+        newMatches: PublicMatchDTO[];
+      }>('/api/items', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as {
-        item?: PublicItemDTO;
-        newMatches?: PublicMatchDTO[];
-        error?: string;
-      };
-      if (!res.ok || !data.item) {
-        throw new Error(data.error || 'Failed to submit report.');
-      }
 
       await refreshAll();
-      const matchCount = data.newMatches?.length ?? 0;
+      const matchCount = data.newMatches.length;
       const summaryMsg =
         matchCount > 0
           ? `Report filed and Matching Detective found ${matchCount} candidate match(es).`
@@ -100,18 +121,12 @@ export function useTraceBackWorkspace() {
 
   const startVerification = useCallback(
     async (matchId: string): Promise<PublicVerificationSessionDTO> => {
-      const res = await fetch('/api/verification/start', {
+      const data = await apiRequest<{
+        session: PublicVerificationSessionDTO;
+      }>('/api/verification/start', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ matchId }),
       });
-      const data = (await res.json()) as {
-        session?: PublicVerificationSessionDTO;
-        error?: string;
-      };
-      if (!res.ok || !data.session) {
-        throw new Error(data.error || 'Unable to start ownership verification.');
-      }
       await refreshAll();
       setLiveStatusMessage('Verification Agent generated ownership questions.');
       return data.session;
@@ -128,20 +143,14 @@ export function useTraceBackWorkspace() {
       match: PublicMatchDTO;
       issuedPass?: IssuedRecoveryPass;
     }> => {
-      const res = await fetch('/api/verification/submit', {
+      const data = await apiRequest<{
+        session: PublicVerificationSessionDTO;
+        match: PublicMatchDTO;
+        issuedPass?: IssuedRecoveryPass;
+      }>('/api/verification/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId, answers }),
       });
-      const data = (await res.json()) as {
-        session?: PublicVerificationSessionDTO;
-        match?: PublicMatchDTO;
-        issuedPass?: IssuedRecoveryPass;
-        error?: string;
-      };
-      if (!res.ok || !data.session || !data.match) {
-        throw new Error(data.error || 'Failed to evaluate verification.');
-      }
       await refreshAll();
       const verdict = data.session.evaluation?.verdict ?? 'NEEDS_REVIEW';
       const score = data.session.evaluation?.confidenceScore ?? 0;
@@ -154,29 +163,20 @@ export function useTraceBackWorkspace() {
       } else {
         toast.error(msg);
       }
-      return {
-        session: data.session,
-        match: data.match,
-        ...(data.issuedPass ? { issuedPass: data.issuedPass } : {}),
-      };
+      return data;
     },
     [refreshAll],
   );
 
   const scheduleRecovery = useCallback(
     async (matchId: string, pickupDesk: string, pickupTime: string) => {
-      const res = await fetch('/api/recovery/schedule', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matchId, pickupDesk, pickupTime }),
-      });
-      const data = (await res.json()) as {
-        match?: PublicMatchDTO;
-        error?: string;
-      };
-      if (!res.ok || !data.match) {
-        throw new Error(data.error || 'Failed to schedule pickup.');
-      }
+      const data = await apiRequest<{ match: PublicMatchDTO }>(
+        '/api/recovery/schedule',
+        {
+          method: 'POST',
+          body: JSON.stringify({ matchId, pickupDesk, pickupTime }),
+        },
+      );
       await refreshAll();
       const msg = `Pickup scheduled at ${pickupDesk}.`;
       setLiveStatusMessage(msg);
@@ -188,18 +188,13 @@ export function useTraceBackWorkspace() {
 
   const completeRecovery = useCallback(
     async (matchId: string, handoffCode: string, verifiedByStaff: string) => {
-      const res = await fetch('/api/recovery/complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matchId, handoffCode, verifiedByStaff }),
-      });
-      const data = (await res.json()) as {
-        match?: PublicMatchDTO;
-        error?: string;
-      };
-      if (!res.ok || !data.match) {
-        throw new Error(data.error || 'Failed to complete recovery handoff.');
-      }
+      const data = await apiRequest<{ match: PublicMatchDTO }>(
+        '/api/recovery/complete',
+        {
+          method: 'POST',
+          body: JSON.stringify({ matchId, handoffCode, verifiedByStaff }),
+        },
+      );
       await refreshAll();
       const msg = 'Item handoff verified and marked RECOVERED.';
       setLiveStatusMessage(msg);
@@ -210,16 +205,17 @@ export function useTraceBackWorkspace() {
   );
 
   const markNotificationsRead = useCallback(async (ids?: string[]) => {
-    const res = await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ids ? { ids } : { all: true }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as {
-        notifications: NotificationRecord[];
-      };
+    try {
+      const data = await apiRequest<{ notifications: NotificationRecord[] }>(
+        '/api/notifications',
+        {
+          method: 'PATCH',
+          body: JSON.stringify(ids ? { ids } : { all: true }),
+        },
+      );
       setNotifications(data.notifications);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     }
   }, []);
 

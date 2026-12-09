@@ -4,7 +4,7 @@ import {
   listNotifications,
   markNotificationsRead,
 } from '@/server/agents/orchestrator';
-import { handleApiError } from '@/server/services/apiHelpers';
+import { handleApiError, parseJsonBody } from '@/server/services/apiHelpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export async function GET(): Promise<NextResponse> {
 
 export async function PATCH(request: Request): Promise<NextResponse> {
   try {
-    const body: unknown = await request.json();
+    const body = await parseJsonBody(request);
     const parsed = MarkNotificationsReadSchema.parse(body);
     const updated = await markNotificationsRead(
       parsed.all ? undefined : parsed.ids,

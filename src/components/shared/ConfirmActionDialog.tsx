@@ -19,7 +19,7 @@ interface ConfirmActionDialogProps {
   cancelLabel?: string;
   onConfirm: () => void;
   loading?: boolean;
-  variant?: 'default' | 'emerald' | 'destructive';
+  variant?: 'default' | 'destructive';
 }
 
 export function ConfirmActionDialog({

@@ -4,6 +4,8 @@ import { analyzeItemIntake } from '@/server/agents/orchestrator';
 import {
   enforceRateLimit,
   handleApiError,
+  parseJsonBody,
+  UPLOAD_MAX_JSON_BYTES,
 } from '@/server/services/apiHelpers';
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -11,7 +13,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   try {
-    const body: unknown = await request.json();
+    const body = await parseJsonBody(request, UPLOAD_MAX_JSON_BYTES);
     const parsed = AnalyzeImageRequestSchema.parse(body);
     const result = await analyzeItemIntake(parsed);
     return NextResponse.json(result);
