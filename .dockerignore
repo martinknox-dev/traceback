@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+.git/
+.env
+.env*.local
+!.env.example
+*.log
+.vscode/
+.cursor/
+.opencode/
+.agents/
