@@ -36,20 +36,46 @@ vi.mock('@google-cloud/firestore', () => ({
   }),
 }));
 
-import { FirestoreRepository } from '@/server/repositories/firestoreAdapter';
+import {
+  FirestoreRepository,
+  parseServiceAccountFromEnv,
+} from '@/server/repositories/firestoreAdapter';
 
 describe('FirestoreRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     constructorArgs.length = 0;
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   });
 
-  it('initializes Firestore with ignoreUndefinedProperties: true', () => {
+  it('initializes Firestore with ignoreUndefinedProperties: true and optional Vercel service account credentials', () => {
     new FirestoreRepository('demo-project');
     expect(constructorArgs[0]).toEqual({
       projectId: 'demo-project',
       ignoreUndefinedProperties: true,
     });
+
+    const rawCreds = JSON.stringify({
+      client_email: 'svc@demo-project.iam.gserviceaccount.com',
+      private_key: '-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n',
+      project_id: 'demo-project',
+    });
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON = rawCreds;
+    new FirestoreRepository('demo-project');
+    expect(constructorArgs[1]).toEqual({
+      projectId: 'demo-project',
+      ignoreUndefinedProperties: true,
+      credentials: {
+        client_email: 'svc@demo-project.iam.gserviceaccount.com',
+        private_key: '-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n',
+      },
+    });
+
+    const base64Creds = Buffer.from(rawCreds, 'utf8').toString('base64');
+    expect(parseServiceAccountFromEnv(base64Creds)?.client_email).toBe(
+      'svc@demo-project.iam.gserviceaccount.com',
+    );
+    expect(() => parseServiceAccountFromEnv('{bad-json')).toThrow();
   });
 
   it('retries ensureSeeded() on subsequent call after a transient failure', async () => {

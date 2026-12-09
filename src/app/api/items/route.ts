@@ -15,6 +15,7 @@ import {
 } from '@/server/services/apiHelpers';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {

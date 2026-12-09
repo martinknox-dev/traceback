@@ -14,12 +14,71 @@ const COLLECTIONS = {
   notifications: 'traceback_notifications',
 } as const;
 
+export interface ServiceAccountCredentials {
+  client_email: string;
+  private_key: string;
+  project_id?: string;
+}
+
+export function parseServiceAccountFromEnv(
+  rawValue = process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
+): ServiceAccountCredentials | undefined {
+  const trimmed = rawValue?.trim();
+  if (!trimmed) return undefined;
+
+  let jsonText = trimmed;
+  if (!trimmed.startsWith('{')) {
+    try {
+      jsonText = Buffer.from(trimmed, 'base64').toString('utf8');
+    } catch {
+      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON is neither valid JSON nor base64.');
+    }
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON contains invalid JSON.');
+  }
+
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    typeof (parsed as { client_email?: unknown }).client_email !== 'string' ||
+    typeof (parsed as { private_key?: unknown }).private_key !== 'string'
+  ) {
+    throw new Error(
+      'GOOGLE_SERVICE_ACCOUNT_JSON must contain client_email and private_key.',
+    );
+  }
+
+  const creds = parsed as ServiceAccountCredentials;
+  return {
+    client_email: creds.client_email,
+    private_key: creds.private_key.replace(/\\n/g, '\n'),
+    ...(typeof creds.project_id === 'string' ? { project_id: creds.project_id } : {}),
+  };
+}
+
 export class FirestoreRepository implements DataRepository {
   private readonly db: Firestore;
   private seededCheckPromise: Promise<void> | null = null;
 
   constructor(projectId: string) {
-    this.db = new Firestore({ projectId, ignoreUndefinedProperties: true });
+    const credentials = parseServiceAccountFromEnv();
+    this.db = new Firestore({
+      projectId,
+      ignoreUndefinedProperties: true,
+      ...(credentials
+        ? {
+            credentials: {
+              client_email: credentials.client_email,
+              private_key: credentials.private_key,
+            },
+          }
+        : {}),
+    });
   }
 
   private async ensureSeeded(): Promise<void> {

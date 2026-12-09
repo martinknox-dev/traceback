@@ -7,6 +7,8 @@ import {
   parseJsonBody,
 } from '@/server/services/apiHelpers';
 
+export const maxDuration = 30;
+
 export async function POST(request: Request): Promise<NextResponse> {
   const limited = enforceRateLimit(request, 'verify-start', 20, 60_000);
   if (limited) return limited;

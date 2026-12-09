@@ -67,7 +67,23 @@ To test the end-to-end anti-fraud verification and one-time QR handoff flow with
 
 ---
 
-## Deploying to Google Cloud Run
+## Deploying Credit-Card-Free on Vercel + Firebase Spark Firestore
+
+Vercel Hobby and Firebase Spark Cloud Firestore require zero credit card or billing account:
+
+1. Push `main` to GitHub: `git push origin main`
+2. In Firebase Console (`traceback-promptwar`), ensure **Cloud Firestore** is created in **Native mode** (Spark free tier: 1 GiB storage, 50K reads/day, 20K writes/day).
+3. In **Project Settings → Service Accounts**, click **Generate new private key** to download the service-account JSON.
+4. Import the repository at [vercel.com/new](https://vercel.com/new) and add these **Environment Variables**:
+   - `GEMINI_API_KEY` — your Google AI Studio Gemini API key
+   - `GEMINI_MODEL` — `gemini-2.5-flash`
+   - `FIRESTORE_PROJECT_ID` — `traceback-promptwar`
+   - `GOOGLE_SERVICE_ACCOUNT_JSON` — the raw (or base64-encoded) service-account JSON
+5. Deploy. All `/api/*` routes will use Gemini Live and persist across serverless invocations in Cloud Firestore.
+
+---
+
+## Deploying to Google Cloud Run (Optional, Billing Required)
 
 Using PowerShell (`deploy-cloudrun.ps1`):
 

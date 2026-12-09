@@ -8,6 +8,8 @@ import {
   UPLOAD_MAX_JSON_BYTES,
 } from '@/server/services/apiHelpers';
 
+export const maxDuration = 30;
+
 export async function POST(request: Request): Promise<NextResponse> {
   const limited = enforceRateLimit(request, 'analyze-item', 20, 60_000);
   if (limited) return limited;
