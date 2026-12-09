@@ -69,3 +69,10 @@ Or via Cloud Build (`cloudbuild.yaml`):
 ```bash
 gcloud builds submit --config cloudbuild.yaml
 ```
+
+### Firebase Hosting Proxy (`traceback-promptwar`)
+This repository is linked in `.firebaserc` to Firebase project **`traceback-promptwar`** (`https://traceback-promptwar.web.app`). Classic Firebase Hosting cannot execute Next.js server API routes on its own (and Firebase App Hosting requires Blaze billing), so `firebase.json` rewrites `/**` to the `traceback` Cloud Run service in `us-central1`. After deploying Cloud Run, optionally publish the Hosting rewrite with:
+
+```bash
+npx -y firebase-tools@latest deploy --only hosting
+```
