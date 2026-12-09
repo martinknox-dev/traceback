@@ -1,0 +1,121 @@
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
+
+export const ALLOWED_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
+export type AllowedImageMime = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
+
+export interface ValidatedImage {
+  mimeType: AllowedImageMime;
+  base64Data: string;
+  byteLength: number;
+  dataUrl: string;
+}
+
+export class ImageValidationError extends Error {
+  public readonly statusCode = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = 'ImageValidationError';
+  }
+}
+
+function detectMimeFromMagicBytes(bytes: Uint8Array): AllowedImageMime | null {
+  if (bytes.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+
+  // WebP: "RIFF" .... "WEBP"
+  const riff =
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46;
+  const webp =
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+  if (riff && webp) {
+    return 'image/webp';
+  }
+
+  return null;
+}
+
+export function validateUploadedImageDataUrl(dataUrl: string): ValidatedImage {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(
+    dataUrl.trim(),
+  );
+  if (!match) {
+    throw new ImageValidationError(
+      'Invalid image format. Upload a JPEG, PNG, or WebP image.',
+    );
+  }
+
+  const declaredMime = match[1] as string;
+  const base64Data = match[2] as string;
+
+  if (!ALLOWED_IMAGE_MIME_TYPES.includes(declaredMime as AllowedImageMime)) {
+    throw new ImageValidationError(
+      `Unsupported image MIME type "${declaredMime}". Allowed types: JPEG, PNG, WebP.`,
+    );
+  }
+
+  let buffer: Buffer;
+  try {
+    buffer = Buffer.from(base64Data, 'base64');
+  } catch {
+    throw new ImageValidationError('Malformed base64 image payload.');
+  }
+
+  if (buffer.byteLength === 0) {
+    throw new ImageValidationError('Uploaded image is empty.');
+  }
+
+  if (buffer.byteLength > MAX_IMAGE_BYTES) {
+    throw new ImageValidationError(
+      `Image exceeds the 4 MB limit (${(buffer.byteLength / (1024 * 1024)).toFixed(2)} MB).`,
+    );
+  }
+
+  const detectedMime = detectMimeFromMagicBytes(new Uint8Array(buffer));
+  if (!detectedMime) {
+    throw new ImageValidationError(
+      'Image binary signature failed magic-byte validation.',
+    );
+  }
+
+  if (detectedMime !== declaredMime) {
+    throw new ImageValidationError(
+      `Image signature (${detectedMime}) does not match declared MIME type (${declaredMime}).`,
+    );
+  }
+
+  return {
+    mimeType: detectedMime,
+    base64Data,
+    byteLength: buffer.byteLength,
+    dataUrl: `data:${detectedMime};base64,${base64Data}`,
+  };
+}
